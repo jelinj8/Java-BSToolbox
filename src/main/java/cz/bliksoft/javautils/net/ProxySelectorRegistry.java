@@ -5,24 +5,20 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.net.ProxySelector;
-import java.net.SocketAddress;
-import java.net.URI;
 import java.text.MessageFormat;
 import java.net.Proxy.Type;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Map.Entry;
 import java.util.Properties;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
 import cz.bliksoft.javautils.PropertiesUtils;
 import cz.bliksoft.javautils.StringUtils;
 
-public class ProxySelectorRegistry extends ProxySelector {
+/**
+ * The {@link PatternProxySelector} common to the whole JVM, also for code which
+ * cannot be configured to use a proxy.
+ */
+public class ProxySelectorRegistry extends PatternProxySelector {
 
 	public static final String PROP_PROXY_PORT = "proxyPort";
 
@@ -36,15 +32,15 @@ public class ProxySelectorRegistry extends ProxySelector {
 
 	private static ProxySelectorRegistry _instance = null;
 
-	private static ProxySelector originalProxySelector = null;
+	private static volatile ProxySelector originalProxySelector = null;
 
-	public static ProxySelectorRegistry getInstance() {
+	public static synchronized ProxySelectorRegistry getInstance() {
 		if (_instance == null)
 			_instance = new ProxySelectorRegistry();
 		return _instance;
 	}
 
-	public static void register() {
+	public static synchronized void register() {
 		if (ProxySelector.getDefault() != getInstance()) {
 			originalProxySelector = ProxySelector.getDefault();
 			ProxySelector.setDefault(getInstance());
@@ -52,7 +48,7 @@ public class ProxySelectorRegistry extends ProxySelector {
 		}
 	}
 
-	public static void unregister() {
+	public static synchronized void unregister() {
 		if (ProxySelector.getDefault() == getInstance()) {
 			ProxySelector.setDefault(originalProxySelector);
 			log.info("Proxy register removed");
@@ -63,63 +59,29 @@ public class ProxySelectorRegistry extends ProxySelector {
 
 	}
 
-	private Map<String, Proxy> registeredProxies = new LinkedHashMap<>();
-	private Proxy defaultProxy = null;
+	@Override
+	protected ProxySelector getFallback() {
+		return originalProxySelector;
+	}
 
 	public static void register(String pattern, Proxy proxy) {
-		getInstance().registeredProxies.put(pattern, proxy);
+		getInstance().addRule(pattern, proxy);
 	}
 
 	public static void registerUrl(String url, Proxy proxy) {
-		getInstance().registeredProxies.put(Pattern.quote(url), proxy);
+		getInstance().addRule(Pattern.quote(url), proxy);
 	}
 
 	public static void unregister(String pattern) {
-		getInstance().registeredProxies.remove(pattern);
+		getInstance().removeRule(pattern);
 	}
 
 	public static void unregisterUrl(String url) {
-		getInstance().registeredProxies.remove(Pattern.quote(url));
+		getInstance().removeRule(Pattern.quote(url));
 	}
 
 	public static void setDefault(Proxy defaultProxy) {
-		getInstance().defaultProxy = defaultProxy;
-	}
-
-	@Override
-	public List<Proxy> select(URI uri) {
-		for (Entry<String, Proxy> p : registeredProxies.entrySet()) {
-			if (Pattern.matches(p.getKey(), uri.toString())) {
-				List<Proxy> list = new ArrayList<Proxy>();
-				list.add(p.getValue());
-				log.fine("Found proxy for " + uri.toString());
-				return list;
-			}
-		}
-
-		if (defaultProxy != null) {
-			List<Proxy> list = new ArrayList<Proxy>();
-			list.add(defaultProxy);
-			log.fine("Using default proxy for " + uri.toString());
-			return list;
-		}
-
-		if (registeredProxies.size() > 0)
-			log.fine(MessageFormat
-					.format("Proxy not found for {0} and no default was specified, using direct connection.", uri));
-
-		if (originalProxySelector != null)
-			return originalProxySelector.select(uri);
-		else {
-			List<Proxy> list = new ArrayList<Proxy>();
-			list.add(Proxy.NO_PROXY);
-			return list;
-		}
-	}
-
-	@Override
-	public void connectFailed(URI uri, SocketAddress sa, IOException ioe) {
-		log.log(Level.SEVERE, "Connection to " + uri + " failed.", ioe);
+		getInstance().setDefaultProxy(defaultProxy);
 	}
 
 	/**

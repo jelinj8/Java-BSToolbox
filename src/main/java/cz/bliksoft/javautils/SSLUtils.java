@@ -4,19 +4,30 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.Socket;
 import java.security.GeneralSecurityException;
 import java.security.KeyManagementException;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
+import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
+import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Properties;
 import java.util.logging.Logger;
 
+import javax.net.ssl.KeyManager;
+import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLEngine;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.TrustManagerFactory;
+import javax.net.ssl.X509ExtendedTrustManager;
 import javax.net.ssl.X509TrustManager;
 
 public class SSLUtils {
@@ -186,6 +197,138 @@ public class SSLUtils {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Creates a context without changing settings of the JVM.
+	 *
+	 * @param trustStore       trusted certificates, {@code null} for those of the JVM
+	 * @param mergeSystemTrust whether to trust also the certificates the JVM trusts
+	 * @param keyStore         own certificate with its key, {@code null} for none
+	 * @param keyPassword      password of the key, {@code null} for none
+	 */
+	public static SSLContext createContext(KeyStore trustStore, boolean mergeSystemTrust, KeyStore keyStore,
+			char[] keyPassword) throws GeneralSecurityException {
+		SSLContext context = SSLContext.getInstance("TLS");
+		context.init(createKeyManagers(keyStore, keyPassword),
+				new TrustManager[] { createTrustManager(trustStore, mergeSystemTrust) }, null);
+		return context;
+	}
+
+	/** @return {@code null} when there is no key store */
+	public static KeyManager[] createKeyManagers(KeyStore keyStore, char[] keyPassword)
+			throws GeneralSecurityException {
+		if (keyStore == null)
+			return null;
+		KeyManagerFactory factory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+		factory.init(keyStore, keyPassword != null ? keyPassword : new char[0]);
+		return factory.getKeyManagers();
+	}
+
+	/**
+	 * @param trustStore       trusted certificates, {@code null} for those of the JVM
+	 * @param mergeSystemTrust whether to trust also the certificates the JVM trusts
+	 */
+	public static X509ExtendedTrustManager createTrustManager(KeyStore trustStore, boolean mergeSystemTrust)
+			throws GeneralSecurityException {
+		X509ExtendedTrustManager own = (X509ExtendedTrustManager) findDefaultTrustManager(trustStore);
+		if (trustStore == null || !mergeSystemTrust)
+			return own;
+		return new MergedTrustManager(own, (X509ExtendedTrustManager) getJreTrustManager());
+	}
+
+	/**
+	 * Loads a key store, or certificates in the PEM format as trusted ones.
+	 *
+	 * @param type     type of the store, {@code PEM}, or {@code null} for the default
+	 *                 one, which recognizes both PKCS12 and JKS
+	 * @param password may be {@code null}
+	 */
+	public static KeyStore loadKeyStore(InputStream in, String type, char[] password)
+			throws GeneralSecurityException, IOException {
+		if (!"PEM".equalsIgnoreCase(type)) {
+			KeyStore store = KeyStore.getInstance(type != null ? type : KeyStore.getDefaultType());
+			store.load(in, password);
+			return store;
+		}
+		KeyStore store = KeyStore.getInstance(KeyStore.getDefaultType());
+		store.load(null, null);
+		int index = 0;
+		for (Certificate certificate : CertificateFactory.getInstance("X.509").generateCertificates(in))
+			store.setCertificateEntry("certificate" + index++, certificate);
+		if (index == 0)
+			throw new CertificateException("There is no certificate");
+		return store;
+	}
+
+	/** Trusts what at least one of two trust managers does. */
+	private static final class MergedTrustManager extends X509ExtendedTrustManager {
+
+		private interface Check {
+			void with(X509ExtendedTrustManager manager) throws CertificateException;
+		}
+
+		private final X509ExtendedTrustManager first;
+		private final X509ExtendedTrustManager second;
+
+		MergedTrustManager(X509ExtendedTrustManager first, X509ExtendedTrustManager second) {
+			this.first = first;
+			this.second = second;
+		}
+
+		private void check(Check check) throws CertificateException {
+			try {
+				check.with(first);
+			} catch (CertificateException e) {
+				try {
+					check.with(second);
+				} catch (CertificateException other) {
+					e.addSuppressed(other);
+					throw e;
+				}
+			}
+		}
+
+		@Override
+		public void checkServerTrusted(X509Certificate[] chain, String authType) throws CertificateException {
+			check(manager -> manager.checkServerTrusted(chain, authType));
+		}
+
+		@Override
+		public void checkServerTrusted(X509Certificate[] chain, String authType, Socket socket)
+				throws CertificateException {
+			check(manager -> manager.checkServerTrusted(chain, authType, socket));
+		}
+
+		@Override
+		public void checkServerTrusted(X509Certificate[] chain, String authType, SSLEngine engine)
+				throws CertificateException {
+			check(manager -> manager.checkServerTrusted(chain, authType, engine));
+		}
+
+		@Override
+		public void checkClientTrusted(X509Certificate[] chain, String authType) throws CertificateException {
+			check(manager -> manager.checkClientTrusted(chain, authType));
+		}
+
+		@Override
+		public void checkClientTrusted(X509Certificate[] chain, String authType, Socket socket)
+				throws CertificateException {
+			check(manager -> manager.checkClientTrusted(chain, authType, socket));
+		}
+
+		@Override
+		public void checkClientTrusted(X509Certificate[] chain, String authType, SSLEngine engine)
+				throws CertificateException {
+			check(manager -> manager.checkClientTrusted(chain, authType, engine));
+		}
+
+		@Override
+		public X509Certificate[] getAcceptedIssuers() {
+			List<X509Certificate> result = new ArrayList<>(Arrays.asList(first.getAcceptedIssuers()));
+			result.addAll(Arrays.asList(second.getAcceptedIssuers()));
+			return result.toArray(new X509Certificate[0]);
+		}
 	}
 
 	private static X509TrustManager findDefaultTrustManager(KeyStore keyStore)

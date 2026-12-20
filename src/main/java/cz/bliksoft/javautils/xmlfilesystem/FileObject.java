@@ -221,6 +221,9 @@ public class FileObject implements Comparable<Object> {
 	@XmlAttribute
 	String type;
 
+	/** Set by {@link FileSystem#importXmlStrict}: import problems throw. */
+	static final ThreadLocal<Boolean> STRICT_IMPORT = new ThreadLocal<>();
+
 	@XmlAttribute
 	String id;
 
@@ -918,6 +921,14 @@ public class FileObject implements Comparable<Object> {
 				fo.parent = this;
 				markChildrenUnsorted();
 			} else { // merge
+				if (fo.type != null && existing.type != null && !fo.type.equals(existing.type)) {
+					String message = MessageFormat.format(
+							"{0} from {1} has the type {2} instead of {3}; the type is kept, use replace=\"true\" to change it",
+							existing.getFullPath(), fo.getResourceId(), fo.type, existing.type);
+					if (Boolean.TRUE.equals(STRICT_IMPORT.get()))
+						throw new InitializationException(message);
+					log.warning(message);
+				}
 				if (existing.getFullPath().equals(fo.getFullPath())) {
 					log.warning("File object " + fo.getFullPath() + " duplicated in the same resource.");
 				}

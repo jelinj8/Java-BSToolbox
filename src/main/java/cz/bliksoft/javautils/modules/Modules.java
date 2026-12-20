@@ -211,6 +211,19 @@ public class Modules {
 		}
 	}
 
+	/**
+	 * Forgets all modules and the module selection, so that modules can be loaded
+	 * again. Call after {@link #cleanup()}. The filesystem keeps what was imported.
+	 */
+	public static void reset() {
+		modules.clear();
+		sortedModules = null;
+		autoloadedModules.clear();
+		forceEnabledModules.clear();
+		enabledModules.clear();
+		disabledModules.clear();
+	}
+
 	public static void cleanup() {
 		for (IModule pd : modules.values()) {
 			try {

@@ -62,6 +62,37 @@ public final class FileSystem {
 	}
 
 	/**
+	 * Like {@link #importXml(InputStream, String)}, but a malformed document (also
+	 * an included one), a missing required file or an entry changing the type of an
+	 * existing one without {@code replace="true"} throws instead of being only
+	 * logged. What was imported before the error stays in the filesystem.
+	 *
+	 * @throws InitializationException with the resource, line and column
+	 */
+	public void importXmlStrict(InputStream f, String resourceId) {
+		if (f == null)
+			throw new InitializationException("Empty stream (" + resourceId + ")");
+		Boolean previous = FileObject.STRICT_IMPORT.get();
+		FileObject.STRICT_IMPORT.set(Boolean.TRUE);
+		try {
+			importXml(f, resourceId, false, null, root);
+		} finally {
+			if (previous == null)
+				FileObject.STRICT_IMPORT.remove();
+			else
+				FileObject.STRICT_IMPORT.set(previous);
+		}
+	}
+
+	private static boolean isStrict() {
+		return Boolean.TRUE.equals(FileObject.STRICT_IMPORT.get());
+	}
+
+	private static String position(String resourceId, SAXParseException e) {
+		return resourceId + "[" + e.getLineNumber() + ":" + e.getColumnNumber() + "]: " + e.getMessage();
+	}
+
+	/**
 	 * imports the elements of the root document {@code f} into {@code target} (used
 	 * for {@code <include>}/{@code <require>}/{@code <classpath>} elements nested
 	 * inside a {@code <file>} - their content is imported into the given file, not
@@ -96,12 +127,16 @@ public final class FileSystem {
 
 				@Override
 				public void fatalError(SAXParseException arg0) throws SAXException {
+					if (isStrict())
+						throw new InitializationException("Malformed XML " + position(resourceId, arg0), arg0);
 					log.log(Level.SEVERE, StringUtils.format("Fatal error in filesystem {0}[{2}:{3}]: {1}", resourceId,
 							arg0.getMessage(), arg0.getLineNumber(), arg0.getColumnNumber()));
 				}
 
 				@Override
 				public void error(SAXParseException arg0) throws SAXException {
+					if (isStrict())
+						throw new InitializationException("Invalid XML " + position(resourceId, arg0), arg0);
 					log.log(Level.SEVERE, StringUtils.format("Error in filesystem {0}[{2}:{3}]: {1}", resourceId,
 							arg0.getMessage(), arg0.getLineNumber(), arg0.getColumnNumber()));
 				}
@@ -132,6 +167,9 @@ public final class FileSystem {
 					if (stream != null) {
 						importXml(stream, pathString, false, null, target);
 					} else {
+						if (isStrict())
+							throw new InitializationException(
+									"XML resource " + pathString + " not found (" + resourceId + ")");
 						log.log(Level.INFO,
 								StringUtils.format("XML resource not found ({0} for {1})", pathString, resourceId));
 					}
@@ -194,7 +232,7 @@ public final class FileSystem {
 					try {
 						target.importFile(fo);
 					} catch (Exception e) {
-						throw new InitializationException("Importing file object " + fo.getFullPath(), e);
+						throw new InitializationException("Importing file object " + fo.getFullPath() + ": " + e.getMessage(), e);
 					}
 					if (writable && owner != null) {
 						owner.addRoot(fo);
@@ -205,10 +243,19 @@ public final class FileSystem {
 				case "#comment":
 					break;
 				default:
+					if (isStrict())
+						throw new InitializationException(
+								"Unknown element " + n.getNodeName() + " (" + resourceId + ")");
 					log.severe("Importing unknown element type " + n.getNodeName());
 				}
 			}
+		} catch (SAXParseException ex) {
+			if (isStrict())
+				throw new InitializationException("Malformed XML " + position(resourceId, ex), ex);
+			log.log(Level.SEVERE, "Error while processing filesystem", ex);
 		} catch (ParserConfigurationException | SAXException | IOException | DOMException ex) {
+			if (isStrict())
+				throw new InitializationException("Cannot import " + resourceId + ": " + ex.getMessage(), ex);
 			log.log(Level.SEVERE, "Error while processing filesystem", ex);
 		}
 		return owner;

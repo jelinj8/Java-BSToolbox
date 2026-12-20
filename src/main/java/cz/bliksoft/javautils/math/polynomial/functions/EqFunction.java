@@ -8,6 +8,15 @@ public class EqFunction implements PolynomialFunction {
 	public double apply(double... args) {
 		if (args.length != 2)
 			throw new IllegalArgumentException("eq() requires exactly 2 arguments");
-		return Math.abs(args[0] - args[1]) < 1e-9 ? 1.0 : 0.0;
+		return areEqual(args[0], args[1]) ? 1.0 : 0.0;
+	}
+
+	/**
+	 * @param a a number
+	 * @param b a number
+	 * @return whether the numbers differ by less than {@code 1e-9}
+	 */
+	public static boolean areEqual(double a, double b) {
+		return Math.abs(a - b) < 1e-9;
 	}
 }

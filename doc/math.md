@@ -4,7 +4,7 @@
 
 `cz.bliksoft.javautils.math.polynomial.PolynomialEvaluator`
 
-Evaluates arithmetic expressions given as strings. Supports the four basic operators with standard precedence, parentheses, named variables, and function calls with any number of arguments. A set of common math functions is built in; additional functions and variables can be registered globally (process-wide) or per-evaluator instance.
+Evaluates arithmetic expressions given as strings. Supports the basic arithmetic and comparison operators with standard precedence, parentheses, named variables, and function calls with any number of arguments. A set of common math functions is built in; additional functions and variables can be registered globally (process-wide) or per-evaluator instance.
 
 ---
 
@@ -69,7 +69,8 @@ p.isConstant();  // false
 | Construct | Syntax | Notes |
 |---|---|---|
 | Number literal | integer or decimal, optional scientific notation | `24`, `1.5`, `1.2e3` |
-| Add / subtract | `+` `-` | lowest precedence, left-to-right |
+| Comparison | `>` `>=` `<` `<=` `=` (or `==`) `!=` | lowest precedence; gives `1.0` or `0.0` like the functions `gt`, `eq`, …; `=` and `!=` have the tolerance `1e-9`. Cannot be chained: write `(1 < x) * (x < 5)` instead of `1 < x < 5` |
+| Add / subtract | `+` `-` | left-to-right |
 | Multiply / divide / modulo | `*` `/` `%` | left-to-right |
 | Power | `^` | **right-associative**, highest binary precedence — `2^2^3` = `2^8` = 256 |
 | Unary sign | leading `+` or `-` | `-size`, `+1`; applied before `^` |

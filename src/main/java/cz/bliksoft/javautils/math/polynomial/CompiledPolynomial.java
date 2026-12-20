@@ -8,6 +8,8 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.ToDoubleFunction;
 
+import cz.bliksoft.javautils.math.polynomial.functions.EqFunction;
+
 /**
  * A parsed expression, created by {@link PolynomialEvaluator#compile(String)}.
  * Immutable and safe for concurrent evaluation.
@@ -178,6 +180,47 @@ public final class CompiledPolynomial {
 				return left / right;
 			case '%':
 				return left % right;
+			default:
+				throw new IllegalStateException("Unsupported operator: '" + operator + "'");
+			}
+		}
+	}
+
+	/** Gives 1 or 0 like the functions gt, gte, lt, lte and eq. */
+	static final class Comparison extends Node {
+		private final String operator;
+		private final Node left;
+		private final Node right;
+
+		Comparison(String operator, Node left, Node right) {
+			this.operator = operator;
+			this.left = left;
+			this.right = right;
+		}
+
+		@Override
+		double eval(PolynomialBindings bindings) {
+			return apply(operator, left.eval(bindings), right.eval(bindings));
+		}
+
+		static double apply(String operator, double left, double right) {
+			return test(operator, left, right) ? 1.0 : 0.0;
+		}
+
+		private static boolean test(String operator, double left, double right) {
+			switch (operator) {
+			case ">":
+				return left > right;
+			case ">=":
+				return left >= right;
+			case "<":
+				return left < right;
+			case "<=":
+				return left <= right;
+			case "=":
+				return EqFunction.areEqual(left, right);
+			case "!=":
+				return !EqFunction.areEqual(left, right);
 			default:
 				throw new IllegalStateException("Unsupported operator: '" + operator + "'");
 			}

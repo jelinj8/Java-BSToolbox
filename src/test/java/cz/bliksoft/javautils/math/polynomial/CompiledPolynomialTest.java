@@ -31,6 +31,36 @@ class CompiledPolynomialTest {
 	}
 
 	@Test
+	void comparisonsGiveOneOrZero() {
+		String[] operators = { ">", ">=", "<", "<=", "=", "==", "!=" };
+		String[] functions = { "gt(%s,%s)", "gte(%s,%s)", "lt(%s,%s)", "lte(%s,%s)", "eq(%s,%s)", "eq(%s,%s)",
+				"not(eq(%s,%s))" };
+		String[][] pairs = { { "1", "2" }, { "2", "1" }, { "2", "2" }, { "-1", "-2" }, { "0.1+0.2", "0.3" },
+				{ "0/0", "1" } };
+		for (int i = 0; i < operators.length; i++) {
+			for (String[] pair : pairs) {
+				double expected = PolynomialEvaluator.eval(String.format(functions[i], pair[0], pair[1]));
+				String text = pair[0] + operators[i] + pair[1];
+				assertEquals(expected, PolynomialEvaluator.evalFast(text), text);
+				PolynomialBindings b = new PolynomialBindings().variable("a", PolynomialEvaluator.eval(pair[0]))
+						.variable("b", PolynomialEvaluator.eval(pair[1]));
+				assertEquals(expected, PolynomialEvaluator.compile("a " + operators[i] + " b").evaluate(b), text);
+			}
+		}
+	}
+
+	@Test
+	void comparisonsHaveTheLowestPrecedence() {
+		assertEquals(1, PolynomialEvaluator.evalFast("1 + 2 * 3 > 2 ^ 2 + 2"));
+		assertEquals(1, PolynomialEvaluator.evalFast("3 > -5"));
+		assertEquals(2, PolynomialEvaluator.evalFast("(3 > 2) + (1 != 2)"));
+		assertEquals(7, PolynomialEvaluator.eval("max(3 > 2, 7)"));
+		assertTrue(PolynomialEvaluator.compile("1 + 1 = 2").isConstant());
+		assertFalse(PolynomialEvaluator.compile("$n > 5").isConstant());
+		assertEquals(Collections.singleton("$n"), PolynomialEvaluator.compile("$n>5").variables());
+	}
+
+	@Test
 	void fastModeRefusesIdentifiers() {
 		assertThrows(IllegalArgumentException.class, () -> PolynomialEvaluator.evalFast("PI"));
 		assertThrows(IllegalArgumentException.class, () -> PolynomialEvaluator.evalFast("abs(1)"));
@@ -90,7 +120,7 @@ class CompiledPolynomialTest {
 
 	@Test
 	void syntaxErrorsAreReportedByCompile() {
-		for (String s : new String[] { "", "1 +", "(1", "abs(1", "1 2", "1.2.3", "#", "$a(1)" }) {
+		for (String s : new String[] { "", "1 +", "(1", "abs(1", "1 2", "1.2.3", "#", "$a(1)", "1 >", "> 1", "1 ! 2", "1 => 2", "1 > = 2", "1 < 2 < 3", "a = b = c", "!1" }) {
 			IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
 					() -> PolynomialEvaluator.compile(s), s);
 			assertTrue(e.getMessage().startsWith("Error compiling '" + s + "': "), e.getMessage());

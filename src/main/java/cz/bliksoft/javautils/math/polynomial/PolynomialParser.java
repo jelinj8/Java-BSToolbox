@@ -10,6 +10,7 @@ import java.util.TreeSet;
 
 import cz.bliksoft.javautils.math.polynomial.CompiledPolynomial.Call;
 import cz.bliksoft.javautils.math.polynomial.CompiledPolynomial.Chain;
+import cz.bliksoft.javautils.math.polynomial.CompiledPolynomial.Comparison;
 import cz.bliksoft.javautils.math.polynomial.CompiledPolynomial.Constant;
 import cz.bliksoft.javautils.math.polynomial.CompiledPolynomial.Negation;
 import cz.bliksoft.javautils.math.polynomial.CompiledPolynomial.Node;
@@ -20,6 +21,9 @@ import cz.bliksoft.javautils.math.polynomial.CompiledPolynomial.Variable;
  * Recursive-descent parser of {@link PolynomialEvaluator} expressions.
  */
 class PolynomialParser {
+
+	/** Longer ones first. */
+	private static final String[] COMPARISONS = { ">=", "<=", "!=", "==", ">", "<", "=" };
 
 	private final String input;
 	private final boolean identifiersAllowed;
@@ -42,7 +46,29 @@ class PolynomialParser {
 	}
 
 	private Node parseExpression() {
-		return parseChain(false);
+		Node left = parseChain(false);
+		String operator = parseComparisonOperator();
+		if (operator == null)
+			return left;
+		Node right = parseChain(false);
+		int next = pos;
+		if (parseComparisonOperator() != null)
+			throw new IllegalArgumentException("Comparisons cannot be chained, use parentheses at position " + next);
+		if (left instanceof Constant && right instanceof Constant)
+			return new Constant(Comparison.apply(operator, ((Constant) left).value, ((Constant) right).value));
+		return new Comparison(operator, left, right);
+	}
+
+	/** @return the operator without its synonyms, {@code null} when there is none */
+	private String parseComparisonOperator() {
+		skipWhitespace();
+		for (String operator : COMPARISONS) {
+			if (input.startsWith(operator, pos)) {
+				pos += operator.length();
+				return "==".equals(operator) ? "=" : operator;
+			}
+		}
+		return null;
 	}
 
 	private Node parseChain(boolean multiplicative) {

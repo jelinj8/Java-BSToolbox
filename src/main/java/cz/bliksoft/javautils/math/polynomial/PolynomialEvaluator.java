@@ -41,6 +41,8 @@ import java.util.function.ToDoubleFunction;
  * {@code ^} (power, right-associative) with standard operator precedence,
  * parentheses, named variables, and function calls with any number of
  * arguments. Numbers may be integer, decimal, or in scientific notation.
+ * Comparisons {@code >}, {@code >=}, {@code <}, {@code <=}, {@code =} (or
+ * {@code ==}) and {@code !=} have the lowest precedence and give 1 or 0.
  * Whitespace between tokens is ignored.
  * <p>
  * Three entry points are available:

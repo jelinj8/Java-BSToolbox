@@ -17,6 +17,24 @@ public interface IStatisticFilter {
 	public void addValue(Long value);
 
 	/**
+	 * add new value without boxing, if the filter supports it
+	 *
+	 * @param value
+	 */
+	public default void addValue(double value) {
+		addValue(Double.valueOf(value));
+	}
+
+	/**
+	 * add new value without boxing, if the filter supports it
+	 *
+	 * @param value
+	 */
+	public default void addValue(long value) {
+		addValue(Long.valueOf(value));
+	}
+
+	/**
 	 * current {@link Long} value
 	 *
 	 * @return

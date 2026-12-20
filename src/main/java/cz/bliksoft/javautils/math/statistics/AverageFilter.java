@@ -3,7 +3,7 @@ package cz.bliksoft.javautils.math.statistics;
 /**
  * Cumulative arithmetic mean of all added values. Thread-safe.
  */
-public class AverageFilter implements IStatisticFilter {
+public class AverageFilter implements IResettableStatisticFilter {
 
 	Double sum = 0d;
 	Long totalValCount = 0l;
@@ -49,6 +49,16 @@ public class AverageFilter implements IStatisticFilter {
 
 	public synchronized Long getTotalCount() {
 		return totalValCount;
+	}
+
+	@Override
+	public synchronized AverageFilter snapshotAndReset() {
+		AverageFilter result = new AverageFilter();
+		result.sum = sum;
+		result.totalValCount = totalValCount;
+		sum = 0d;
+		totalValCount = 0l;
+		return result;
 	}
 
 }

@@ -13,11 +13,16 @@ import java.io.StringWriter;
 import java.io.Writer;
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
 import javax.xml.XMLConstants;
@@ -31,6 +36,7 @@ import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
 import javax.xml.transform.OutputKeys;
+import javax.xml.transform.Source;
 import javax.xml.transform.Templates;
 import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerException;
@@ -56,8 +62,10 @@ import org.w3c.dom.NodeList;
 import org.w3c.dom.Text;
 import org.w3c.dom.ls.DOMImplementationLS;
 import org.w3c.dom.ls.LSSerializer;
+import org.xml.sax.ErrorHandler;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
+import org.xml.sax.SAXParseException;
 
 import cz.bliksoft.javautils.StringUtils;
 import cz.bliksoft.javautils.streams.xml.ElementWriter;
@@ -98,6 +106,8 @@ import jakarta.xml.bind.Unmarshaller;
  */
 public class XmlUtils {
 	private static Logger log = Logger.getLogger(XmlUtils.class.getName());
+
+	private static final String EXTENSIONS_NAMESPACE = "http://bliksoft.cz";
 
 	private static String xslUrl = null;
 	private static String oneTimeXslUrl = null;
@@ -321,12 +331,92 @@ public class XmlUtils {
 		return n;
 	}
 
+	/**
+	 * Parses XML from an untrusted source. Unlike
+	 * {@link #convertStringToDocument(String)}, a document type declaration is
+	 * refused (so there are no external entities and no entity expansion), and each
+	 * parser error is thrown instead of logged.
+	 *
+	 * @param xmlStr the XML text
+	 * @return the parsed document, namespace-aware
+	 * @throws SAXException                 if the text is not well-formed or has a
+	 *                                      DTD
+	 * @throws IOException                  if reading fails
+	 * @throws ParserConfigurationException if the parser does not support the
+	 *                                      restrictions
+	 */
+	public static Document convertStringToDocumentStrict(String xmlStr)
+			throws SAXException, IOException, ParserConfigurationException {
+		return convertStringToDocumentStrict(new StringReader(xmlStr));
+	}
+
+	/**
+	 * Reader variant of {@link #convertStringToDocumentStrict(String)}.
+	 *
+	 * @param xmlRdr source of the XML text, not closed
+	 * @return the parsed document, namespace-aware
+	 * @throws SAXException                 if the text is not well-formed or has a
+	 *                                      DTD
+	 * @throws IOException                  if reading fails
+	 * @throws ParserConfigurationException if the parser does not support the
+	 *                                      restrictions
+	 */
+	public static Document convertStringToDocumentStrict(Reader xmlRdr)
+			throws SAXException, IOException, ParserConfigurationException {
+		return strictDocumentBuilder().parse(new InputSource(xmlRdr));
+	}
+
+	/**
+	 * Parses XML from an untrusted source, see
+	 * {@link #convertStringToDocumentStrict(String)}.
+	 *
+	 * @param xmlStr the XML text
+	 * @return the document element
+	 * @throws SAXException                 if the text is not well-formed or has a
+	 *                                      DTD
+	 * @throws IOException                  if reading fails
+	 * @throws ParserConfigurationException if the parser does not support the
+	 *                                      restrictions
+	 */
+	public static Node convertStringToNodeStrict(String xmlStr)
+			throws SAXException, IOException, ParserConfigurationException {
+		return convertStringToDocumentStrict(xmlStr).getDocumentElement();
+	}
+
+	private static DocumentBuilder strictDocumentBuilder() throws ParserConfigurationException {
+		DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+		factory.setNamespaceAware(true);
+		factory.setXIncludeAware(false);
+		factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+		factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+		factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+		factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+		DocumentBuilder builder = factory.newDocumentBuilder();
+		builder.setErrorHandler(new ErrorHandler() {
+			@Override
+			public void warning(SAXParseException exception) {
+				log.fine("XML warning: " + exception.getMessage());
+			}
+
+			@Override
+			public void error(SAXParseException exception) throws SAXException {
+				throw exception;
+			}
+
+			@Override
+			public void fatalError(SAXParseException exception) throws SAXException {
+				throw exception;
+			}
+		});
+		return builder;
+	}
+
 	public static String getStringFromNode(Node doc) {
 		try {
 			DOMSource domSource = new DOMSource(doc);
 			StringWriter writer = new StringWriter();
 			StreamResult result = new StreamResult(writer);
-			TransformerFactory tf = TransformerFactory.newInstance();
+			TransformerFactory tf = JdkTransformerFactory.newInstance();
 			Transformer transformer = tf.newTransformer();
 			transformer.setOutputProperty(OutputKeys.INDENT, "yes");
 			transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
@@ -370,7 +460,7 @@ public class XmlUtils {
 			DOMSource domSource = new DOMSource(doc);
 			try (FileWriter writer = new FileWriter(output)) {
 				StreamResult result = new StreamResult(writer);
-				TransformerFactory tf = TransformerFactory.newInstance();
+				TransformerFactory tf = JdkTransformerFactory.newInstance();
 				Transformer transformer = tf.newTransformer();
 				transformer.setOutputProperty(OutputKeys.INDENT, "yes");
 				transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
@@ -413,7 +503,7 @@ public class XmlUtils {
 		}
 
 		Transformer transformer = null;
-		transformer = TransformerFactory.newInstance().newTransformer();
+		transformer = JdkTransformerFactory.newInstance().newTransformer();
 		transformer.setOutputProperty(OutputKeys.INDENT, "yes");
 		transformer.setOutputProperty("{http://xml.apache.org/xslt}indent-amount", "2");
 		transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
@@ -479,19 +569,23 @@ public class XmlUtils {
 		}
 	}
 
-	private static BasicNamespaceContext namespaceContext = null;
+	private static volatile BasicNamespaceContext namespaceContext = null;
 
-	public static BasicNamespaceContext getDefaultNamespaceContext() {
+	public static synchronized BasicNamespaceContext getDefaultNamespaceContext() {
 		if (namespaceContext == null)
 			namespaceContext = new BasicNamespaceContext();
 		return namespaceContext;
 	}
 
-	public static class BasicNamespaceContext extends HashMap<String, String> implements NamespaceContext {
+	/**
+	 * Prefix to namespace URI map, safe for concurrent use. Null keys and values
+	 * are not supported.
+	 */
+	public static class BasicNamespaceContext extends ConcurrentHashMap<String, String> implements NamespaceContext {
 		private static final long serialVersionUID = 1L;
 
 		public String getNamespaceURI(String prefix) {
-			String res = get(prefix);
+			String res = prefix != null ? get(prefix) : null;
 			if (res != null)
 				return res;
 			else
@@ -515,24 +609,95 @@ public class XmlUtils {
 		}
 	}
 
-	private static BasicFunctionResolver defaultFunctionResolver = null;
+	private static volatile BasicFunctionResolver defaultFunctionResolver = null;
 
-	public static BasicFunctionResolver getDefaultFunctionResolver() {
+	public static synchronized BasicFunctionResolver getDefaultFunctionResolver() {
 		if (defaultFunctionResolver == null)
 			defaultFunctionResolver = new BasicFunctionResolver();
 		return defaultFunctionResolver;
 	}
 
 	/**
-	 * XPath custom functionsregister
+	 * Binds a namespace prefix for XPath expressions compiled by
+	 * {@link #compileXPath(String)} and for functions of the default resolver added
+	 * with the same prefix.
+	 *
+	 * @param prefix       namespace prefix
+	 * @param namespaceUri namespace URI
+	 */
+	public static void registerXPathNamespace(String prefix, String namespaceUri) {
+		getDefaultNamespaceContext().put(prefix, namespaceUri);
+		getDefaultFunctionResolver().bindNamespace(prefix, namespaceUri);
+	}
+
+	/**
+	 * A function in the registry of a {@link BasicFunctionResolver}.
+	 */
+	public static final class RegisteredFunction {
+		private final String prefix;
+		private final String namespaceUri;
+		private final String localName;
+		private final int arity;
+		private final XPathFunction function;
+
+		RegisteredFunction(String prefix, String namespaceUri, String localName, int arity, XPathFunction function) {
+			this.prefix = prefix;
+			this.namespaceUri = namespaceUri;
+			this.localName = localName;
+			this.arity = arity;
+			this.function = function;
+		}
+
+		public String getPrefix() {
+			return prefix;
+		}
+
+		/**
+		 * @return namespace URI, {@code null} if the prefix is not bound
+		 */
+		public String getNamespaceUri() {
+			return namespaceUri;
+		}
+
+		public String getLocalName() {
+			return localName;
+		}
+
+		/**
+		 * @return number of arguments, {@code -1} if the function accepts any
+		 */
+		public int getArity() {
+			return arity;
+		}
+
+		public XPathFunction getFunction() {
+			return function;
+		}
+
+		@Override
+		public String toString() {
+			return prefix + ":" + localName + (arity < 0 ? "" : ":" + arity);
+		}
+	}
+
+	/**
+	 * Register of custom XPath functions, safe for concurrent use. Functions are
+	 * added with a prefix and resolved by the namespace URI the prefix is bound to,
+	 * so an expression may use another prefix for the same URI.
 	 *
 	 * @author jelinj8
 	 *
 	 */
 	public static class BasicFunctionResolver implements XPathFunctionResolver {
-		BasicNamespaceContext ctx = null;
+		volatile BasicNamespaceContext ctx = null;
 
-		Map<String, Map<String, XPathFunction>> functions = new HashMap<>();
+		final Map<String, Map<String, XPathFunction>> functions = new ConcurrentHashMap<>();
+
+		/** prefix to namespace URI */
+		private final Map<String, String> namespaces = new ConcurrentHashMap<>();
+
+		/** prefixes with the registered XPath extensions */
+		private final Set<String> extensionPrefixes = new HashSet<>();
 
 		/**
 		 * register a function
@@ -543,48 +708,95 @@ public class XmlUtils {
 		 * @param functionImpl implementing object
 		 */
 		public void addFunction(String prefix, String fName, XPathFunction functionImpl) {
-			Map<String, XPathFunction> pFunctions = functions.get(prefix);
-			if (pFunctions == null) {
-				pFunctions = new HashMap<>();
-				functions.put(prefix, pFunctions);
-			}
+			functions.computeIfAbsent(prefix, k -> new ConcurrentHashMap<>()).put(fName, functionImpl);
+		}
 
-			pFunctions.put(fName, functionImpl);
+		/**
+		 * Binds a prefix used in {@link #addFunction} to a namespace URI. Prefixes not
+		 * bound here are looked up in the namespace context of the XPath extensions and
+		 * in the default one.
+		 *
+		 * @param prefix       namespace prefix
+		 * @param namespaceUri namespace URI
+		 */
+		public void bindNamespace(String prefix, String namespaceUri) {
+			namespaces.put(prefix, namespaceUri);
+		}
+
+		/**
+		 * @return snapshot of all registered functions sorted by prefix, name and arity
+		 */
+		public List<RegisteredFunction> getRegisteredFunctions() {
+			List<RegisteredFunction> result = new ArrayList<>();
+			for (Entry<String, Map<String, XPathFunction>> p : functions.entrySet()) {
+				String uri = namespaceOf(p.getKey());
+				for (Entry<String, XPathFunction> f : p.getValue().entrySet()) {
+					String name = f.getKey();
+					int arity = -1;
+					int colon = name.lastIndexOf(':');
+					if (colon > 0) {
+						try {
+							arity = Integer.parseInt(name.substring(colon + 1));
+							name = name.substring(0, colon);
+						} catch (NumberFormatException e) {
+							log.warning("Invalid arity of the XPath function " + p.getKey() + ":" + name);
+							continue;
+						}
+					}
+					result.add(new RegisteredFunction(p.getKey(), uri, name, arity, f.getValue()));
+				}
+			}
+			result.sort(Comparator.comparing(RegisteredFunction::getPrefix)
+					.thenComparing(RegisteredFunction::getLocalName).thenComparingInt(RegisteredFunction::getArity));
+			return Collections.unmodifiableList(result);
+		}
+
+		private String namespaceOf(String prefix) {
+			String uri = namespaces.get(prefix);
+			BasicNamespaceContext context = ctx;
+			if (uri == null && context != null)
+				uri = context.get(prefix);
+			context = namespaceContext;
+			if (uri == null && context != null)
+				uri = context.get(prefix);
+			return uri;
 		}
 
 		public XPathFunction resolveFunction(QName fname, int arity) {
 			if (fname == null)
 				throw new NullPointerException("The XPath function name cannot be null.");
 			String selector = fname.getLocalPart();
-			XPathFunction res = null;
-			Map<String, XPathFunction> reg;
+			String uri = fname.getNamespaceURI();
+			boolean known = false;
 
-			if (StringUtils.hasLength(fname.getPrefix())) {
-				reg = functions.get(fname.getPrefix());
-				if (reg == null)
-					return null;
-				res = reg.get(selector + ":" + arity);
-				if (res != null)
-					return res;
-				res = reg.get(selector);
-				if (res != null)
-					return res;
-				log.severe(MessageFormat.format("Failed to get function {0}:{1} with arity {2}", fname.getPrefix(),
-						selector, arity));
-			} else {
-				reg = functions.get(ctx.getPrefix(fname.getNamespaceURI()));
-				if (reg == null)
-					return null;
-				res = reg.get(selector + ":" + arity);
-				if (res != null)
-					return res;
-				res = functions.get(ctx.getPrefix(fname.getNamespaceURI())).get(selector);
-				if (res != null)
-					return res;
-				log.severe(MessageFormat.format("Failed to get function {0}:{1} with arity {2}",
-						ctx.getPrefix(fname.getNamespaceURI()), selector, arity));
+			if (StringUtils.hasLength(uri)) {
+				for (Entry<String, Map<String, XPathFunction>> p : functions.entrySet()) {
+					if (!uri.equals(namespaceOf(p.getKey())))
+						continue;
+					known = true;
+					XPathFunction res = find(p.getValue(), selector, arity);
+					if (res != null)
+						return res;
+				}
 			}
+
+			// the prefix itself decides only when nothing says it means another namespace
+			Map<String, XPathFunction> reg = functions.get(fname.getPrefix());
+			if (reg != null && (!StringUtils.hasLength(uri) || namespaceOf(fname.getPrefix()) == null)) {
+				known = true;
+				XPathFunction res = find(reg, selector, arity);
+				if (res != null)
+					return res;
+			}
+
+			if (known)
+				log.severe(MessageFormat.format("Failed to get function {0} with arity {1}", fname, arity));
 			return null;
+		}
+
+		private XPathFunction find(Map<String, XPathFunction> reg, String selector, int arity) {
+			XPathFunction res = reg.get(selector + ":" + arity);
+			return res != null ? res : reg.get(selector);
 		}
 
 		public void registerXPathExtensions() {
@@ -595,24 +807,40 @@ public class XmlUtils {
 			registerXPathExtensions(ctx, nsPrefix, getDefaultFunctionResolver());
 		}
 
+		/**
+		 * Adds the XPath extensions to {@code functionResolver}. When they are already
+		 * there with this prefix, only the namespace is bound in {@code ctx}.
+		 *
+		 * @param ctx              namespace context used for compiling the expressions
+		 * @param nsPrefix         namespace prefix
+		 * @param functionResolver the register to add the functions to
+		 */
 		public void registerXPathExtensions(BasicNamespaceContext ctx, String nsPrefix,
 				BasicFunctionResolver functionResolver) {
 			this.ctx = ctx;
-			ctx.put(nsPrefix, "http://bliksoft.cz");
-			functionResolver.addFunction(nsPrefix, "choose:3", new ChooseXPathFunction());
-			functionResolver.addFunction(nsPrefix, "var:2", new XPathVarCache());
-			functionResolver.addFunction(nsPrefix, "default:2", new Default());
-			functionResolver.addFunction(nsPrefix, "log", new LogFunction());
-			functionResolver.addFunction(nsPrefix, "map", new MapXPathFunction());
-			functionResolver.addFunction(nsPrefix, "format", new FormatXPathFunction());
-			functionResolver.addFunction(nsPrefix, "ifElseIf", new IfElseIf());
-			functionResolver.addFunction(nsPrefix, "first", new First());
-			functionResolver.addFunction(nsPrefix, "join", new Join());
-			functionResolver.addFunction(nsPrefix, "uuid", new UuidFunction());
-			functionResolver.addFunction(nsPrefix, "now", new NowFunction());
-			functionResolver.addFunction(nsPrefix, "formatDate:2", new FormatDateFunction());
-			functionResolver.addFunction(nsPrefix, "formatNumber:2", new FormatNumberFunction());
-			functionResolver.addFunction(nsPrefix, "sprintf", new SprintfFunction());
+			ctx.put(nsPrefix, EXTENSIONS_NAMESPACE);
+			functionResolver.addXPathExtensions(nsPrefix);
+		}
+
+		private synchronized void addXPathExtensions(String nsPrefix) {
+			if (extensionPrefixes.contains(nsPrefix))
+				return;
+			bindNamespace(nsPrefix, EXTENSIONS_NAMESPACE);
+			addFunction(nsPrefix, "choose:3", new ChooseXPathFunction());
+			addFunction(nsPrefix, "var:2", new XPathVarCache());
+			addFunction(nsPrefix, "default:2", new Default());
+			addFunction(nsPrefix, "log", new LogFunction());
+			addFunction(nsPrefix, "map", new MapXPathFunction());
+			addFunction(nsPrefix, "format", new FormatXPathFunction());
+			addFunction(nsPrefix, "ifElseIf", new IfElseIf());
+			addFunction(nsPrefix, "first", new First());
+			addFunction(nsPrefix, "join", new Join());
+			addFunction(nsPrefix, "uuid", new UuidFunction());
+			addFunction(nsPrefix, "now", new NowFunction());
+			addFunction(nsPrefix, "formatDate:2", new FormatDateFunction());
+			addFunction(nsPrefix, "formatNumber:2", new FormatNumberFunction());
+			addFunction(nsPrefix, "sprintf", new SprintfFunction());
+			extensionPrefixes.add(nsPrefix);
 		}
 	}
 
@@ -718,14 +946,7 @@ public class XmlUtils {
 
 	public static void transformDocument(Node doc, StreamSource template, StreamResult target,
 			Map<String, Object> variables) throws TransformerException {
-		TransformerFactory transformerFactory = TransformerFactory.newInstance();
-		Templates templates = transformerFactory.newTemplates(template);
-		Transformer transformer = templates.newTransformer();
-		if (variables != null) {
-			for (Entry<String, Object> p : variables.entrySet())
-				transformer.setParameter(p.getKey(), p.getValue());
-		}
-		transformer.transform(new DOMSource(doc), target);
+		transform(JdkTransformerFactory.newInstance(), new DOMSource(doc), template, target, variables);
 	}
 
 	public static void transform(StreamSource source, StreamSource template, StreamResult target)
@@ -735,8 +956,24 @@ public class XmlUtils {
 
 	public static void transform(StreamSource source, StreamSource template, StreamResult target,
 			Map<String, Object> variables) throws TransformerException {
-		TransformerFactory transformerFactory = TransformerFactory.newInstance();
-		Templates templates = transformerFactory.newTemplates(template);
+		transform(JdkTransformerFactory.newInstance(), source, template, target, variables);
+	}
+
+	/**
+	 * Transforms {@code source} with a transformer of the given factory, for
+	 * example when the stylesheet needs another XSLT version than the JDK supports.
+	 * The variants without a factory always use the transformer of the JDK.
+	 *
+	 * @param factory   factory of the XSLT processor
+	 * @param source    the transformed document
+	 * @param template  the stylesheet
+	 * @param target    the output
+	 * @param variables stylesheet parameters, may be {@code null}
+	 * @throws TransformerException if the stylesheet or the transformation fails
+	 */
+	public static void transform(TransformerFactory factory, Source source, StreamSource template, StreamResult target,
+			Map<String, Object> variables) throws TransformerException {
+		Templates templates = factory.newTemplates(template);
 		Transformer transformer = templates.newTransformer();
 		if (variables != null) {
 			for (Entry<String, Object> p : variables.entrySet())

@@ -269,12 +269,23 @@ Lightweight embedded HTTP server and handler helpers:
 | `BigDecimalAdapter` | `BigDecimal` |
 | `SimpleObjectMapAdapter` | `Map<String,Object>` as typed `<integer/string/boolean/float/local-date/…>` elements with `name`/`value` attributes; custom types via `registerTypeHandler` |
 
+**Untrusted XML** — `XmlUtils.convertStringToDocumentStrict` / `convertStringToNodeStrict` refuse a DTD (so also external entities) and throw every parser error; the variants without `Strict` only log errors and allow DTDs.
+
+**XSLT processor** — `XmlUtils` serializes and transforms with the JDK transformer (`JdkTransformerFactory`) even when another one, such as Saxon, is on the class path. Pass a `TransformerFactory` to `XmlUtils.transform` to use another processor.
+
 **XPath extensions** (`cz.bliksoft.javautils.xml.xpath`) — custom functions usable in XPath expressions. Register once with `XmlUtils.registerXPathExtensions()` (binds namespace prefix `bsExt` → `http://bliksoft.cz`; overloads accept a custom prefix or namespace context), then compile expressions via `XmlUtils.compileXPath(...)`:
 
 ```java
 XmlUtils.registerXPathExtensions();
 String s = XmlUtils.getResultText(
     XmlUtils.compileXPath("bsExt:formatDate(bsExt:now(), 'yyyy-MM-dd')").evaluate(doc));
+```
+
+Own functions are added to the same registry. They are resolved by namespace URI, so an expression compiled with another prefix of that URI finds them too. `getRegisteredFunctions()` lists everything registered:
+
+```java
+XmlUtils.registerXPathNamespace("my", "urn:my");
+XmlUtils.getDefaultFunctionResolver().addFunction("my", "twice:1", args -> ...); // ":1" = arity, optional
 ```
 
 | Function | Purpose |

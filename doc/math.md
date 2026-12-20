@@ -43,6 +43,25 @@ PolynomialEvaluator.registerGlobalVariable("DPI", 96.0);
 double r = PolynomialEvaluator.eval("16 * DPI / 96");  // 16.0
 ```
 
+### Compiled expressions
+
+`PolynomialEvaluator.compile(String)` parses an expression once. The returned `CompiledPolynomial` is immutable and can be evaluated by more threads at once. Local variables, functions and getters are passed to each evaluation:
+
+```java
+CompiledPolynomial p = PolynomialEvaluator.compile("max($price, 0) * rate");
+double r = p.evaluate(new PolynomialBindings()
+        .getter('$', name -> lookup(name))   // called with "$price"
+        .variable("rate", 1.21));
+
+p.variables();   // [$price, rate]
+p.functions();   // {max=[2]} - names with the argument counts used
+p.isConstant();  // false
+```
+
+- `compile` checks only the syntax. Names are resolved by each evaluation, first in the bindings, then in the global registries, so later global registrations are visible.
+- Parts with only numbers and operators are computed by `compile`.
+- `eval()` and `evaluate()` use the same parser and keep the last 256 expressions compiled. An expression with a syntax error reports that error before any function is called.
+
 ---
 
 ### Expression syntax

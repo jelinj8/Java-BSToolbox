@@ -16,6 +16,7 @@ import org.w3c.dom.Node;
 
 import cz.bliksoft.javautils.logging.LogUtils;
 import cz.bliksoft.javautils.threads.MessageInterceptWorker;
+import cz.bliksoft.javautils.xml.JdkTransformerFactory;
 import cz.bliksoft.javautils.xml.XmlUtils;
 import jakarta.xml.ws.handler.MessageContext;
 import jakarta.xml.ws.handler.soap.SOAPHandler;
@@ -49,7 +50,7 @@ public class SignHandler implements SOAPHandler<SOAPMessageContext> {
 				if (Thread.currentThread() instanceof MessageInterceptWorker) {
 					MessageInterceptWorker worker = (MessageInterceptWorker) Thread.currentThread();
 
-					final TransformerFactory transformerFactory = TransformerFactory.newInstance();
+					final TransformerFactory transformerFactory = JdkTransformerFactory.newInstance();
 					final Transformer transformer = transformerFactory.newTransformer();
 
 					// Format it

@@ -29,9 +29,7 @@ import cz.bliksoft.javautils.math.polynomial.functions.SinFunction;
 import cz.bliksoft.javautils.math.polynomial.functions.SqrtFunction;
 import cz.bliksoft.javautils.math.polynomial.functions.TanFunction;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.ToDoubleFunction;
@@ -56,6 +54,10 @@ import java.util.function.ToDoubleFunction;
  * take priority over global ones.</li>
  * </ul>
  * <p>
+ * For an expression evaluated repeatedly, {@link #compile(String)} returns a
+ * reusable, thread-safe {@link CompiledPolynomial}. {@code eval} and
+ * {@code evaluate} keep a small cache of compiled expressions.
+ * <p>
  * The global registries are lazily initialized on the first call to
  * {@code eval}, {@code evaluate}, or any {@code registerGlobal*} method —
  * {@code evalFast} never allocates them. The registries are backed by
@@ -69,12 +71,23 @@ public class PolynomialEvaluator {
 	private static volatile ToDoubleFunction<String> GLOBAL_DOLLAR_GETTER;
 	private static volatile ToDoubleFunction<String> GLOBAL_AT_GETTER;
 
-	private final Map<String, PolynomialFunction> localFunctions = new HashMap<>();
-	private final Map<String, Double> localVariables = new HashMap<>();
-	private ToDoubleFunction<String> localDollarGetter;
-	private ToDoubleFunction<String> localAtGetter;
+	private static final int CACHE_SIZE = 256;
+	private static final int CACHE_MAX_LENGTH = 1000;
 
-	private static Map<String, PolynomialFunction> globalFunctions() {
+	/** Recently used expressions, guarded by its own monitor. */
+	private static final Map<String, CompiledPolynomial> CACHE = new LinkedHashMap<String, CompiledPolynomial>(64,
+			0.75f, true) {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		protected boolean removeEldestEntry(Map.Entry<String, CompiledPolynomial> eldest) {
+			return size() > CACHE_SIZE;
+		}
+	};
+
+	private final PolynomialBindings localBindings = new PolynomialBindings();
+
+	static Map<String, PolynomialFunction> globalFunctions() {
 		if (GLOBAL_FUNCTIONS == null) {
 			synchronized (PolynomialEvaluator.class) {
 				if (GLOBAL_FUNCTIONS == null) {
@@ -116,7 +129,7 @@ public class PolynomialEvaluator {
 		return GLOBAL_FUNCTIONS;
 	}
 
-	private static Map<String, Double> globalVariables() {
+	static Map<String, Double> globalVariables() {
 		if (GLOBAL_VARIABLES == null) {
 			synchronized (PolynomialEvaluator.class) {
 				if (GLOBAL_VARIABLES == null) {
@@ -128,6 +141,48 @@ public class PolynomialEvaluator {
 			}
 		}
 		return GLOBAL_VARIABLES;
+	}
+
+	static ToDoubleFunction<String> globalGetter(char prefix) {
+		return prefix == '$' ? GLOBAL_DOLLAR_GETTER : GLOBAL_AT_GETTER;
+	}
+
+	/**
+	 * Parses {@code expression} for repeated evaluation. Only the syntax is
+	 * checked: names of variables and functions are resolved by each evaluation,
+	 * see {@link CompiledPolynomial#variables()} and
+	 * {@link CompiledPolynomial#functions()}.
+	 *
+	 * @param expression the arithmetic expression
+	 * @return immutable and thread-safe compiled expression
+	 * @throws IllegalArgumentException if the expression has a syntax error
+	 */
+	public static CompiledPolynomial compile(String expression) {
+		try {
+			return new PolynomialParser(expression, true).parse();
+		} catch (IllegalArgumentException e) {
+			throw new IllegalArgumentException("Error compiling '" + expression + "': " + e.getMessage(), e);
+		}
+	}
+
+	private static double evaluate(String expression, PolynomialBindings bindings) {
+		CompiledPolynomial compiled;
+		synchronized (CACHE) {
+			compiled = CACHE.get(expression);
+		}
+		if (compiled == null) {
+			try {
+				compiled = new PolynomialParser(expression, true).parse();
+			} catch (IllegalArgumentException e) {
+				throw new IllegalArgumentException("Error evaluating '" + expression + "': " + e.getMessage(), e);
+			}
+			if (expression.length() <= CACHE_MAX_LENGTH) {
+				synchronized (CACHE) {
+					CACHE.put(expression, compiled);
+				}
+			}
+		}
+		return compiled.evaluate(bindings);
 	}
 
 	/**
@@ -161,7 +216,7 @@ public class PolynomialEvaluator {
 	 * @param fn   the function implementation
 	 */
 	public void registerFunction(String name, PolynomialFunction fn) {
-		localFunctions.put(name, fn);
+		localBindings.function(name, fn);
 	}
 
 	/**
@@ -173,7 +228,7 @@ public class PolynomialEvaluator {
 	 * @param value the variable value
 	 */
 	public void registerVariable(String name, double value) {
-		localVariables.put(name, value);
+		localBindings.variable(name, value);
 	}
 
 	/**
@@ -207,12 +262,7 @@ public class PolynomialEvaluator {
 	 * @throws IllegalArgumentException if prefix is not {@code '$'} or {@code '@'}
 	 */
 	public void registerVariableGetter(char prefix, ToDoubleFunction<String> getter) {
-		if (prefix == '$')
-			localDollarGetter = getter;
-		else if (prefix == '@')
-			localAtGetter = getter;
-		else
-			throw new IllegalArgumentException("Unsupported variable prefix: '" + prefix + "' (use '$' or '@')");
+		localBindings.getter(prefix, getter);
 	}
 
 	/**
@@ -224,12 +274,7 @@ public class PolynomialEvaluator {
 	 * @return the result as a {@code double}
 	 */
 	public static double eval(String expression) {
-		try {
-			return new Parser(expression, globalFunctions(), globalVariables(), GLOBAL_DOLLAR_GETTER, GLOBAL_AT_GETTER)
-					.parse();
-		} catch (IllegalArgumentException e) {
-			throw new IllegalArgumentException("Error evaluating '" + expression + "': " + e.getMessage(), e);
-		}
+		return evaluate(expression, null);
 	}
 
 	/**
@@ -243,11 +288,13 @@ public class PolynomialEvaluator {
 	 * @throws IllegalArgumentException if the expression contains an identifier
 	 */
 	public static double evalFast(String expression) {
+		CompiledPolynomial compiled;
 		try {
-			return new Parser(expression, null, null, null, null).parse();
+			compiled = new PolynomialParser(expression, false).parse();
 		} catch (IllegalArgumentException e) {
 			throw new IllegalArgumentException("Error evaluating '" + expression + "': " + e.getMessage(), e);
 		}
+		return compiled.evaluate();
 	}
 
 	/**
@@ -259,207 +306,7 @@ public class PolynomialEvaluator {
 	 * @return the result as a {@code double}
 	 */
 	public double evaluate(String expression) {
-		Map<String, PolynomialFunction> fns = new HashMap<>(globalFunctions());
-		fns.putAll(localFunctions);
-		Map<String, Double> vars = new HashMap<>(globalVariables());
-		vars.putAll(localVariables);
-		ToDoubleFunction<String> dg = localDollarGetter != null ? localDollarGetter : GLOBAL_DOLLAR_GETTER;
-		ToDoubleFunction<String> ag = localAtGetter != null ? localAtGetter : GLOBAL_AT_GETTER;
-		try {
-			return new Parser(expression, fns, vars, dg, ag).parse();
-		} catch (IllegalArgumentException e) {
-			throw new IllegalArgumentException("Error evaluating '" + expression + "': " + e.getMessage(), e);
-		}
-	}
-
-	private static class Parser {
-
-		private final String input;
-		private int pos;
-		private final Map<String, PolynomialFunction> functions;
-		private final Map<String, Double> variables;
-		private final ToDoubleFunction<String> dollarGetter;
-		private final ToDoubleFunction<String> atGetter;
-
-		Parser(String input, Map<String, PolynomialFunction> functions, Map<String, Double> variables,
-				ToDoubleFunction<String> dollarGetter, ToDoubleFunction<String> atGetter) {
-			this.input = input;
-			this.functions = functions;
-			this.variables = variables;
-			this.dollarGetter = dollarGetter;
-			this.atGetter = atGetter;
-		}
-
-		double parse() {
-			double result = parseExpression();
-			skipWhitespace();
-			if (pos < input.length())
-				throw new IllegalArgumentException(
-						"Unexpected character at position " + pos + ": '" + input.charAt(pos) + "'");
-			return result;
-		}
-
-		private double parseExpression() {
-			double result = parseTerm();
-			while (true) {
-				skipWhitespace();
-				if (pos < input.length() && input.charAt(pos) == '+') {
-					pos++;
-					result += parseTerm();
-				} else if (pos < input.length() && input.charAt(pos) == '-') {
-					pos++;
-					result -= parseTerm();
-				} else {
-					break;
-				}
-			}
-			return result;
-		}
-
-		private double parseTerm() {
-			double result = parsePower();
-			while (true) {
-				skipWhitespace();
-				if (pos < input.length() && input.charAt(pos) == '*') {
-					pos++;
-					result *= parsePower();
-				} else if (pos < input.length() && input.charAt(pos) == '/') {
-					pos++;
-					result /= parsePower();
-				} else if (pos < input.length() && input.charAt(pos) == '%') {
-					pos++;
-					result %= parsePower();
-				} else {
-					break;
-				}
-			}
-			return result;
-		}
-
-		private double parsePower() {
-			double base = parseUnary();
-			skipWhitespace();
-			if (pos < input.length() && input.charAt(pos) == '^') {
-				pos++;
-				return Math.pow(base, parsePower()); // right-associative
-			}
-			return base;
-		}
-
-		private double parseUnary() {
-			skipWhitespace();
-			if (pos < input.length() && input.charAt(pos) == '-') {
-				pos++;
-				return -parseUnary();
-			}
-			if (pos < input.length() && input.charAt(pos) == '+') {
-				pos++;
-				return parseUnary();
-			}
-			return parsePrimary();
-		}
-
-		private double parsePrimary() {
-			skipWhitespace();
-			if (pos >= input.length())
-				throw new IllegalArgumentException("Unexpected end of expression");
-			char c = input.charAt(pos);
-			if (c == '(') {
-				pos++;
-				double val = parseExpression();
-				skipWhitespace();
-				if (pos >= input.length() || input.charAt(pos) != ')')
-					throw new IllegalArgumentException("Expected ')' at position " + pos);
-				pos++;
-				return val;
-			}
-			if (Character.isDigit(c) || c == '.')
-				return parseNumber();
-			if (Character.isLetter(c) || c == '_' || c == '$' || c == '@')
-				return parseIdentifierOrCall();
-			throw new IllegalArgumentException("Unexpected character at position " + pos + ": '" + c + "'");
-		}
-
-		private double parseNumber() {
-			int start = pos;
-			while (pos < input.length() && (Character.isDigit(input.charAt(pos)) || input.charAt(pos) == '.'))
-				pos++;
-			if (pos < input.length() && (input.charAt(pos) == 'e' || input.charAt(pos) == 'E')) {
-				pos++;
-				if (pos < input.length() && (input.charAt(pos) == '+' || input.charAt(pos) == '-'))
-					pos++;
-				while (pos < input.length() && Character.isDigit(input.charAt(pos)))
-					pos++;
-			}
-			try {
-				return Double.parseDouble(input.substring(start, pos));
-			} catch (NumberFormatException e) {
-				throw new IllegalArgumentException("Invalid number at position " + start);
-			}
-		}
-
-		private double parseIdentifierOrCall() {
-			if (functions == null && variables == null && dollarGetter == null && atGetter == null)
-				throw new IllegalArgumentException("Identifiers not supported in fast mode at position " + pos);
-			int nameStart = pos;
-			String name = parseIdentifier();
-			char first = name.charAt(0);
-
-			// Special-prefix variables ($, @): no function-call syntax, getter takes
-			// priority when registered, otherwise fall through to variable lookup
-			if (first == '$' || first == '@') {
-				ToDoubleFunction<String> getter = first == '$' ? dollarGetter : atGetter;
-				if (getter != null)
-					return getter.applyAsDouble(name);
-			} else {
-				// Regular identifier — may be a function call
-				skipWhitespace();
-				if (pos < input.length() && input.charAt(pos) == '(') {
-					pos++;
-					List<Double> args = new ArrayList<>();
-					skipWhitespace();
-					if (pos < input.length() && input.charAt(pos) != ')') {
-						args.add(parseExpression());
-						while (pos < input.length() && input.charAt(pos) == ',') {
-							pos++;
-							args.add(parseExpression());
-						}
-					}
-					skipWhitespace();
-					if (pos >= input.length() || input.charAt(pos) != ')')
-						throw new IllegalArgumentException("Expected ')' after function arguments at position " + pos);
-					pos++;
-					PolynomialFunction fn = functions != null ? functions.get(name) : null;
-					if (fn == null)
-						throw new IllegalArgumentException(
-								"Unknown function: '" + name + "' at position " + nameStart + " in '" + input + "'");
-					double[] argArray = new double[args.size()];
-					for (int i = 0; i < args.size(); i++)
-						argArray[i] = args.get(i);
-					return fn.apply(argArray);
-				}
-			}
-
-			// Variable lookup — covers regular names and $ / @ when no getter registered
-			Double val = variables != null ? variables.get(name) : null;
-			if (val == null)
-				throw new IllegalArgumentException(
-						"Unknown variable: '" + name + "' at position " + nameStart + " in '" + input + "'");
-			return val;
-		}
-
-		private String parseIdentifier() {
-			int start = pos++; // first char ($, @, letter, _) already validated by parsePrimary
-			while (pos < input.length() && (Character.isLetterOrDigit(input.charAt(pos)) || input.charAt(pos) == '_'
-					|| input.charAt(pos) == '$' || input.charAt(pos) == '@' || input.charAt(pos) == '.'))
-				pos++;
-			return input.substring(start, pos);
-		}
-
-		private void skipWhitespace() {
-			while (pos < input.length() && Character.isWhitespace(input.charAt(pos)))
-				pos++;
-		}
+		return evaluate(expression, localBindings);
 	}
 
 }

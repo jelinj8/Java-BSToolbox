@@ -31,6 +31,20 @@ class StrictImportTest {
 	}
 
 	@Test
+	void aDetachedDocumentStaysOutOfTheFilesystem() {
+		String name = folder();
+		FileObject root = FileSystem.parseDetached(
+				xml("<file name=\"" + name + "\"><attribute name=\"x\" value=\"1\"/><file name=\"child\"/></file>"),
+				"detached.xml");
+		assertEquals("1", root.getFile(name).getAttribute("x"));
+		assertNotNull(root.getFile(name + "/child"));
+		assertEquals(null, FileSystem.getFile(name));
+		InitializationException e = assertThrows(InitializationException.class,
+				() -> FileSystem.parseDetached(xml("<file name=\"a\">"), "broken-detached.xml"));
+		assertTrue(e.getMessage().contains("broken-detached.xml"), e.getMessage());
+	}
+
+	@Test
 	void aMalformedDocumentFailsWithItsPosition() {
 		String name = folder();
 		InitializationException e = assertThrows(InitializationException.class, () -> FileSystem.getDefault()

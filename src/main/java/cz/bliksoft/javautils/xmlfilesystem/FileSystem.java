@@ -84,6 +84,35 @@ public final class FileSystem {
 		}
 	}
 
+	/**
+	 * Reads a document into a tree of its own, which is not part of the filesystem,
+	 * for example a configuration that is checked first and used later or never. A
+	 * malformed document is an error, as in {@link #importXmlStrict}. Ids and
+	 * symlinks in the document are still resolved in the default filesystem.
+	 *
+	 * @param f          the document, with the root element {@code <root>}
+	 * @param resourceId names the document in messages
+	 * @return the unnamed root folder holding the {@code <file>} elements of the
+	 *         document
+	 * @throws InitializationException when the document is malformed or empty
+	 */
+	public static FileObject parseDetached(InputStream f, String resourceId) {
+		if (f == null)
+			throw new InitializationException("Empty stream (" + resourceId + ")");
+		FileObject root = new FileObject();
+		Boolean previous = FileObject.STRICT_IMPORT.get();
+		FileObject.STRICT_IMPORT.set(Boolean.TRUE);
+		try {
+			getDefault().importXml(f, resourceId, false, null, root);
+		} finally {
+			if (previous == null)
+				FileObject.STRICT_IMPORT.remove();
+			else
+				FileObject.STRICT_IMPORT.set(previous);
+		}
+		return root;
+	}
+
 	private static boolean isStrict() {
 		return Boolean.TRUE.equals(FileObject.STRICT_IMPORT.get());
 	}

@@ -47,16 +47,19 @@ class NetTest {
 				// not used
 			}
 		};
-		selector.addSelector(other);
+		selector.addSelector(other, false);
 		assertEquals(proxy(2), selector.select(uri).get(0));
 		assertEquals(proxy(1), selector.select(URI.create("http://b.example/")).get(0));
 		selector.addRule("http://a.*", proxy(3));
 		selector.addRule(".*", proxy(4));
 		assertEquals(proxy(3), selector.select(uri).get(0));
+		selector.addSelector(other, true);
+		assertEquals(proxy(2), selector.select(uri).get(0));
+		selector.removeSelector(other);
+		assertEquals(proxy(3), selector.select(uri).get(0));
 		selector.removeRule("http://a.*");
 		assertEquals(proxy(4), selector.select(uri).get(0));
 		selector.removeRule(".*");
-		selector.removeSelector(other);
 		assertEquals(proxy(1), selector.select(uri).get(0));
 	}
 

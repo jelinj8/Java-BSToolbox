@@ -17,8 +17,8 @@ import java.util.regex.Pattern;
 
 /**
  * Chooses a proxy by regular expressions matched against the whole URI; the
- * first added one which matches wins. Other selectors can be added, they are
- * asked after the expressions. Thread-safe.
+ * first added one which matches wins. Other selectors can be added before and after
+ * the expressions. Thread-safe.
  */
 public class PatternProxySelector extends ProxySelector {
 
@@ -26,7 +26,8 @@ public class PatternProxySelector extends ProxySelector {
 
 	// replaced by a changed copy
 	private volatile Map<Pattern, Proxy> rules = Collections.emptyMap();
-	private volatile List<ProxySelector> selectors = Collections.emptyList();
+	private volatile List<ProxySelector> first = Collections.emptyList();
+	private volatile List<ProxySelector> last = Collections.emptyList();
 	private volatile Proxy defaultProxy;
 
 	/** Adds a rule, or changes the proxy of the rule with the same expression. */
@@ -53,19 +54,37 @@ public class PatternProxySelector extends ProxySelector {
 	}
 
 	/**
-	 * Adds a selector asked when no rule matches. It returns an empty list for a URI
-	 * it does not decide about.
+	 * Adds a selector. It returns an empty list for a URI it does not decide about.
+	 *
+	 * @param beforeRules whether it is asked before the rules, or when none matches
 	 */
-	public synchronized void addSelector(ProxySelector selector) {
-		List<ProxySelector> changed = new ArrayList<>(selectors);
+	public synchronized void addSelector(ProxySelector selector, boolean beforeRules) {
+		List<ProxySelector> changed = new ArrayList<>(beforeRules ? first : last);
 		changed.add(selector);
-		selectors = changed;
+		if (beforeRules)
+			first = changed;
+		else
+			last = changed;
 	}
 
 	public synchronized void removeSelector(ProxySelector selector) {
+		first = without(first, selector);
+		last = without(last, selector);
+	}
+
+	private static List<ProxySelector> without(List<ProxySelector> selectors, ProxySelector removed) {
 		List<ProxySelector> changed = new ArrayList<>(selectors);
-		changed.remove(selector);
-		selectors = changed;
+		changed.remove(removed);
+		return changed;
+	}
+
+	private static List<Proxy> ask(List<ProxySelector> selectors, URI uri) {
+		for (ProxySelector selector : selectors) {
+			List<Proxy> selected = selector.select(uri);
+			if (selected != null && !selected.isEmpty())
+				return selected;
+		}
+		return null;
 	}
 
 	/** @param proxy used when nothing else matches, {@code null} for none */
@@ -80,6 +99,9 @@ public class PatternProxySelector extends ProxySelector {
 
 	@Override
 	public List<Proxy> select(URI uri) {
+		List<Proxy> selected = ask(first, uri);
+		if (selected != null)
+			return selected;
 		String text = uri.toString();
 		for (Entry<Pattern, Proxy> rule : rules.entrySet()) {
 			if (rule.getKey().matcher(text).matches()) {
@@ -87,11 +109,9 @@ public class PatternProxySelector extends ProxySelector {
 				return Collections.singletonList(rule.getValue());
 			}
 		}
-		for (ProxySelector selector : selectors) {
-			List<Proxy> selected = selector.select(uri);
-			if (selected != null && !selected.isEmpty())
-				return selected;
-		}
+		selected = ask(last, uri);
+		if (selected != null)
+			return selected;
 		Proxy proxy = defaultProxy;
 		if (proxy != null) {
 			log.fine("Using default proxy for " + text);

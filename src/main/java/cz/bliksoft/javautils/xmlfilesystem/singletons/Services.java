@@ -108,6 +108,23 @@ public class Services {
 	}
 
 	/**
+	 * Returns the service loaded from a file. Triggers {@link #loadServices()} if
+	 * not loaded yet.
+	 *
+	 * @param file file below {@code /services}
+	 * @return the service instance, or {@code null} when none was loaded from it
+	 */
+	@SuppressWarnings("unchecked")
+	public static <T> T getService(FileObject file) {
+		synchronized (LOCK) {
+			if (!loaded) {
+				loadServices();
+			}
+			return (T) services.get(file);
+		}
+	}
+
+	/**
 	 * Calls {@link Closeable#close()} on every loaded service that implements
 	 * {@link Closeable}.
 	 */

@@ -17,7 +17,7 @@ public class ClassFileLoader extends FileLoader {
 		String controlClass = file.getAttribute("class");
 		Class<?> c;
 		try {
-			c = Class.forName(controlClass);
+			c = cz.bliksoft.javautils.ClasspathUtils.forName(controlClass);
 			try {
 				return c.getDeclaredConstructor(FileObject.class).newInstance(file);
 			} catch (NoSuchMethodException nsme) {

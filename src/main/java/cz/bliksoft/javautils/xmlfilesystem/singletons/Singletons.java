@@ -78,7 +78,7 @@ public class Singletons {
 					String clsname = fo.getType();
 					if (clsname != null) {
 						try {
-							Class<?> c = Class.forName(clsname);
+							Class<?> c = cz.bliksoft.javautils.ClasspathUtils.forName(clsname);
 							singletonObjects.put(fo, new SingletonContainer(fo, c));
 						} catch (Exception e) {
 							log.log(Level.SEVERE, "Singleton implementing class not found for " + fo.getFullPath(), e);

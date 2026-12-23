@@ -9,7 +9,7 @@ public class FileObjectClassLoader<T> {
 	public T loadFile(FileObject fo) throws ClassNotFoundException, InstantiationException, IllegalAccessException,
 			IllegalArgumentException, SecurityException {
 		@SuppressWarnings("unchecked")
-		Class<T> cls = (Class<T>) Class.forName(fo.getName());
+		Class<T> cls = (Class<T>) cz.bliksoft.javautils.ClasspathUtils.forName(fo.getName());
 		try {
 			return cls.getDeclaredConstructor().newInstance();
 		} catch (NoSuchMethodException | InvocationTargetException e) {

@@ -51,6 +51,25 @@ public final class ClasspathUtils {
 		}
 	}
 
+	/**
+	 * Loads a class by name through the thread's context class loader first, then
+	 * through the loader of this library. Applications that load modules from extra
+	 * folders (a child class loader set as the context class loader) find their
+	 * classes this way, where {@code Class.forName(name)} sees only the application's
+	 * class path.
+	 */
+	public static Class<?> forName(String name) throws ClassNotFoundException {
+		ClassLoader context = Thread.currentThread().getContextClassLoader();
+		if (context != null) {
+			try {
+				return Class.forName(name, true, context);
+			} catch (ClassNotFoundException e) {
+				// not there: the library's own loader below
+			}
+		}
+		return Class.forName(name);
+	}
+
 	public static List<String> list(String resourceDir) throws IOException {
 		String dir = resourceDir.startsWith("/") ? resourceDir.substring(1) : resourceDir;
 		ClassLoader cl = Thread.currentThread().getContextClassLoader();

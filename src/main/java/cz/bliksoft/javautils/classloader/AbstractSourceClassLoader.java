@@ -1,27 +1,14 @@
 package cz.bliksoft.javautils.classloader;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.OutputStream;
-import java.io.StringWriter;
-import java.net.URI;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
-import javax.tools.FileObject;
-import javax.tools.ForwardingJavaFileManager;
-import javax.tools.JavaCompiler;
-import javax.tools.JavaFileManager;
-import javax.tools.JavaFileObject;
-import javax.tools.JavaFileObject.Kind;
 import javax.tools.SimpleJavaFileObject;
-import javax.tools.ToolProvider;
 
 /**
- * https://stackoverflow.com/questions/10882952/java-load-class-from-string
- * adapted to generic source For repeated loading of the same class create a new
- * instance of this classloader.
+ * Compiles and loads classes from a source of type {@code T} (a string, a file,
+ * a stream), built on {@link SourceCompiler}; {@link #createNewInstance} caches by
+ * class name and source.
  */
 
 @SuppressWarnings({ "unchecked", "rawtypes" })
@@ -54,51 +41,39 @@ public abstract class AbstractSourceClassLoader<T, U> extends ClassLoader {
 	public abstract SimpleJavaFileObject getSource(String className, T src);
 
 	/**
-	 * Load class from source
+	 * Load class from source. Compiled by {@link SourceCompiler}: the package and
+	 * class names come from the source, nested, anonymous and further top-level
+	 * classes are kept, and types are resolved through this loader's parent. Every
+	 * call gives a new class loader (a child of this loader's parent), so a changed
+	 * source gives a new class.
 	 *
-	 * @param className  e.g. test.MyClass
+	 * @param className  e.g. test.MyClass; selects the class of the source, {@code null}
+	 *                   for the main class (the only public top-level class)
 	 * @param javaSource source content, type dependent on implementation (basically
 	 *                   content of .java file)
 	 * @return loaded {@code Class<?>}, e.g. to create instance and cast to known
 	 *         interface or to use reflection calls
-	 * @throws Exception
+	 * @throws Exception with the compiler's messages when the source does not compile
 	 */
 	public Class<?> compileAndLoad(String className, T javaSource) throws Exception {
-		JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
-		if (compiler == null)
+		if (!SourceCompiler.isAvailable())
 			throw new Exception("Couldn't get a compiler (JRE instead of JDK?)");
-
-		try (StringWriter errorWriter = new StringWriter();
-				ByteArrayOutputStream compiledBytesOutputStream = new ByteArrayOutputStream();) {
-
-			SimpleJavaFileObject sourceFile = getSource(className, javaSource);
-
-			SimpleJavaFileObject classFile = new SimpleJavaFileObject(
-					URI.create("file:///" + className.replace('.', '/') + ".class"), Kind.CLASS) {
-				@Override
-				public OutputStream openOutputStream() throws IOException {
-					return compiledBytesOutputStream;
-				}
-			};
-
-			ForwardingJavaFileManager fileManager = new ForwardingJavaFileManager(
-					compiler.getStandardFileManager(null, null, null)) {
-				@Override
-				public JavaFileObject getJavaFileForOutput(JavaFileManager.Location location, String className,
-						JavaFileObject.Kind kind, FileObject sibling) throws IOException {
-					return classFile;
-				}
-			};
-
-			// compile class
-			if (!compiler.getTask(errorWriter, fileManager, null, null, null, Arrays.asList(sourceFile)).call()) {
-				throw new Exception(errorWriter.toString());
-			}
-
-			// load class
-			byte[] bytes = compiledBytesOutputStream.toByteArray();
-			return defineClass(className, bytes, 0, bytes.length);
+		CompilationResult result = compile(className, javaSource);
+		if (!result.isSuccess()) {
+			StringBuilder text = new StringBuilder();
+			for (CompilerMessage m : result.errors())
+				text.append(m).append('\n');
+			throw new Exception(text.toString());
 		}
+		return className != null ? result.load(className) : result.mainClass();
+	}
+
+	/** @return the compilation of the source, with all its messages and classes */
+	public CompilationResult compile(String className, T javaSource) throws Exception {
+		SimpleJavaFileObject sourceFile = getSource(className != null ? className : "Source", javaSource);
+		return new SourceCompiler().parent(getParent())
+				.source(className != null ? className : sourceFile.getName(), sourceFile.getCharContent(true))
+				.compile();
 	}
 
 	private Map<String, Class<?>> classCache = null;
@@ -115,20 +90,23 @@ public abstract class AbstractSourceClassLoader<T, U> extends ClassLoader {
 	 */
 	public U createNewInstance(String className, T input) throws Exception {
 		Class<?> res = null;
+		// the source is part of the key: a changed source gives a new class
+		String key = input != null ? className + "\u0000" + getSource(className, input).getCharContent(true)
+				: className;
 		if (classCache == null) {
 			classCache = new HashMap<>();
 		} else {
-			res = classCache.get(className);
+			res = classCache.get(key);
 		}
 
 		if (res == null) {
 			if (input != null) {
 				res = compileAndLoad(className, input);
-				classCache.put(className, res);
+				classCache.put(key, res);
 			} else {
 				res = Class.forName(className);
 				if (res != null)
-					classCache.put(className, res);
+					classCache.put(key, res);
 			}
 		}
 

@@ -7,8 +7,6 @@ import java.util.Map;
 import java.util.Scanner;
 import java.util.logging.Logger;
 
-import org.apache.commons.io.input.CloseShieldInputStream;
-
 import cz.bliksoft.javautils.Messages;
 import cz.bliksoft.javautils.StringUtils;
 import freemarker.template.SimpleSequence;
@@ -23,13 +21,27 @@ public class CMDPrompt implements TemplateMethodModelEx {
 	private static final int DISP_KEY = 2;
 	private static final int ID_KEY = 1;
 
+	/**
+	 * Keeps {@code System.in} open when the scanner closes. A small replacement for
+	 * commons-io's {@code CloseShieldInputStream}, so the global extensions load
+	 * without commons-io on the class path.
+	 */
+	private static java.io.InputStream unclosable(java.io.InputStream in) {
+		return new java.io.FilterInputStream(in) {
+			@Override
+			public void close() {
+				// keep the stream open
+			}
+		};
+	}
+
 	@Override
 	public Object exec(@SuppressWarnings("rawtypes") List arguments) throws TemplateModelException {
 		String prompt = String.valueOf(arguments.get(0));
 
 		String defaultResult = (arguments.size() > 1 ? String.valueOf(arguments.get(1)) : null);
 		if (arguments.size() < 3) {
-			try (Scanner scnr = new Scanner(CloseShieldInputStream.wrap(System.in))) { // Create a Scanner object
+			try (Scanner scnr = new Scanner(unclosable(System.in))) { // Create a Scanner object
 				if (StringUtils.hasLength(prompt)) {
 					System.out.print(prompt);
 					if (defaultResult != null)
@@ -74,7 +86,7 @@ public class CMDPrompt implements TemplateMethodModelEx {
 				if (l > maxOptLen)
 					maxOptLen = l;
 			}
-			try (Scanner scnr = new Scanner(CloseShieldInputStream.wrap(System.in))) {
+			try (Scanner scnr = new Scanner(unclosable(System.in))) {
 				while (true) {
 					if (StringUtils.hasLength(prompt)) {
 						System.out.println(prompt);

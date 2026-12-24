@@ -60,6 +60,19 @@ class FileSymlinkTest {
 	}
 
 	@Test
+	void typeInheritedFromTargetUnlessDeclared() throws Exception {
+		FileObject root = new FileObject();
+		root.importFile(FileObject.createChild(
+				parseElement("<file id=\"test.typedTarget\" name=\"debugToolbar\" type=\"ToolBar\"/>"), null, "test",
+				false));
+
+		assertEquals("ToolBar", symlink(root, "<symlink name=\"l1\" target-id=\"test.typedTarget\"/>").getType());
+		assertEquals("HBox",
+				symlink(root, "<symlink name=\"l2\" type=\"HBox\" target-id=\"test.typedTarget\"/>").getType());
+		assertEquals(null, symlink(root, "<symlink name=\"l3\" target-id=\"test.noSuchTarget\"/>").getType());
+	}
+
+	@Test
 	void missingBothPathAndTargetIdThrows() throws Exception {
 		FileObject root = new FileObject();
 		assertThrows(InitializationException.class, () -> symlink(root, "<symlink name=\"link3\"/>"));

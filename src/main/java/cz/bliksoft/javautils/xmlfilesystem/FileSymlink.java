@@ -68,6 +68,20 @@ public class FileSymlink extends FileObject {
 			super.ensureChildrenSorted();
 	}
 
+	/**
+	 * The link's own type, if it declares one, else the target's: a link to a UI
+	 * definition (a {@code ToolBar}, a {@code Menu}) is then loaded like the
+	 * target.
+	 */
+	@Override
+	public String getType() {
+		String own = super.getType();
+		if (own != null)
+			return own;
+		getTargetFile();
+		return targetFile != null ? targetFile.getType() : null;
+	}
+
 	private boolean initializedAttributes = false;
 
 	@Override

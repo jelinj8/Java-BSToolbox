@@ -45,6 +45,27 @@ class FileSymlinkTest {
 	}
 
 	@Test
+	void aTargetNotFoundYetIsLookedUpAgainAndItsLaterChildrenShow() throws Exception {
+		FileObject root = new FileObject();
+		FileSymlink link = symlink(root, "<symlink name=\"link\" target-id=\"test.later\"/>");
+		// used before the target is imported
+		assertEquals(0, link.getChildren().size());
+		assertEquals(null, link.getTargetFile());
+
+		root.importFile(FileObject.createChild(parseElement("<file id=\"test.later\" name=\"later\" type=\"Box\">"
+				+ "<attribute name=\"color\" value=\"red\"/></file>"), null, "test", false));
+		assertNotNull(link.getTargetFile(), "found once it is there");
+		assertEquals("Box", link.getType());
+		assertEquals("red", link.getAttribute("color"));
+
+		// a child added to the target afterwards (another resource merging into it)
+		root.importFile(FileObject.createChild(parseElement("<file name=\"later\"><file name=\"added\"/></file>"),
+				null, "other", false));
+		assertEquals(1, link.getChildren().size());
+		assertEquals("added", link.getChildren().get(0).getName());
+	}
+
+	@Test
 	void pathTakesPriorityOverTargetIdWhenBothGiven() throws Exception {
 		FileObject root = new FileObject();
 		root.importFile(FileObject.createChild(

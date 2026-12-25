@@ -14,8 +14,6 @@ public class FileSymlink extends FileObject {
 	private String targetId;
 	private FileObject targetFile = null;
 
-	private boolean targetInitialized = false;
-
 	/**
 	 * @return the unresolved path to the target file
 	 */
@@ -31,14 +29,14 @@ public class FileSymlink extends FileObject {
 		return targetId;
 	}
 
+	/**
+	 * @return the target, or {@code null} while it cannot be found; a target not
+	 *         found yet (asked for while the imports still run, before the file
+	 *         with its id) is looked up again the next time
+	 */
 	public FileObject getTargetFile() {
-		if (!targetInitialized) {
-			targetInitialized = true;
-			if (targetPath != null)
-				targetFile = getFile(targetPath);
-			else
-				targetFile = FileObject.getFileByID(targetId);
-		}
+		if (targetFile == null)
+			targetFile = targetPath != null ? getFile(targetPath) : FileObject.getFileByID(targetId);
 		return targetFile;
 	}
 
@@ -49,10 +47,12 @@ public class FileSymlink extends FileObject {
 		super.initChildren();
 		if (initializedChildren)
 			return;
-		initializedChildren = true;
 		getTargetFile();
-		if (targetFile != null)
+		if (targetFile != null) {
+			// shared with the target: what is added to it later shows here too
 			this.children = targetFile.children;
+			initializedChildren = true;
+		}
 	}
 
 	/**
@@ -98,10 +98,11 @@ public class FileSymlink extends FileObject {
 		super.initAttributes();
 		if (initializedAttributes)
 			return;
-		initializedAttributes = true;
-
 		getTargetFile();
-		if (targetFile != null && targetFile.getAttributes() != null) {
+		if (targetFile == null)
+			return; // not found yet: the next use tries again
+		initializedAttributes = true;
+		if (targetFile.getAttributes() != null) {
 			if (attributes == null) {
 				attributes = new HashMap<String, FileObject.FileAttribute>();
 				attributes.putAll(targetFile.getAttributes());

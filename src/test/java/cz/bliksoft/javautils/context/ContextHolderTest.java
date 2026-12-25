@@ -2,6 +2,7 @@ package cz.bliksoft.javautils.context;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 
@@ -47,5 +48,11 @@ class ContextHolderTest {
 		pushed.addContext(own);
 		root.addContext(pushed);
 		assertSame(value, seen[0]);
+	}
+
+	@Test
+	void aHolderCannotHoldItself() {
+		SingleContextHolder holder = new SingleContextHolder("holder");
+		assertThrows(IllegalArgumentException.class, () -> holder.replaceContext(holder));
 	}
 }

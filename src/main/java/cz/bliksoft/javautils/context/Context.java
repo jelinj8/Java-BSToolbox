@@ -76,10 +76,15 @@ public class Context {
 	/**
 	 * Registers a context as a child of this one; no-op if already registered or
 	 * null.
+	 *
+	 * @throws IllegalArgumentException for the context itself, which would make
+	 *                                  the hierarchy endless
 	 */
 	public void addContext(Context context) {
 		if (context == null)
 			return;
+		if (context == this)
+			throw new IllegalArgumentException("A context cannot contain itself: " + this);
 		if (this.childContexts.contains(context))
 			return;
 		this.childContexts.add(context);

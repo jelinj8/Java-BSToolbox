@@ -444,8 +444,10 @@ public class FileObject implements Comparable<Object> {
 			this.locked = Boolean.parseBoolean(lockedNode.getNodeValue());
 		}
 
-		// only if not removing from original file and not symlink
-		if (!remove && xmlDefinition.getNodeName().equalsIgnoreCase(FILE_ELEMENT)) {
+		// only if not removing from original file; a symlink takes only its own
+		// attributes (over the target's), its children are the target's
+		boolean symlink = xmlDefinition.getNodeName().equalsIgnoreCase(SYMLINK_ELEMENT);
+		if (!remove) {
 
 			Node translationNode = attribs.getNamedItem(ATTRIBUTE_FILE_TRANSLATION);
 			if (translationNode != null) {
@@ -477,6 +479,8 @@ public class FileObject implements Comparable<Object> {
 						putAttribute(attrNameAttr.getNodeValue(), fNode.getTextContent(),
 								(attrTranslationIdAttr != null ? attrTranslationIdAttr.getNodeValue() : null));
 					}
+				} else if (symlink) {
+					continue;
 				} else if ((fNode.getNodeName().equalsIgnoreCase(FILE_ELEMENT))
 						|| (fNode.getNodeName().equalsIgnoreCase(SYMLINK_ELEMENT))) {
 					this.folder = true;

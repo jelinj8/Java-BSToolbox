@@ -66,6 +66,21 @@ class FileSymlinkTest {
 	}
 
 	@Test
+	void theLinksOwnAttributesOverrideTheTargetsAndItKeepsNoChildrenOfItsOwn() throws Exception {
+		FileObject root = new FileObject();
+		root.importFile(FileObject.createChild(parseElement("<file id=\"test.window\" name=\"window\">"
+				+ "<attribute name=\"title\" value=\"Template\"/><attribute name=\"width\" value=\"800\"/>"
+				+ "<file name=\"part\"/></file>"), null, "test", false));
+		FileSymlink link = symlink(root, "<symlink name=\"main\" target-id=\"test.window\">"
+				+ "<attribute name=\"title\" value=\"My App\"/><file name=\"ignored\"/></symlink>");
+		assertEquals("My App", link.getAttribute("title"));
+		assertEquals("800", link.getAttribute("width"));
+		assertEquals(1, link.getChildren().size());
+		assertEquals("part", link.getChildren().get(0).getName());
+		assertEquals("Template", link.getTargetFile().getAttribute("title"), "the target keeps its own");
+	}
+
+	@Test
 	void pathTakesPriorityOverTargetIdWhenBothGiven() throws Exception {
 		FileObject root = new FileObject();
 		root.importFile(FileObject.createChild(

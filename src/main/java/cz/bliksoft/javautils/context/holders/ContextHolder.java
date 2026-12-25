@@ -19,12 +19,14 @@ public class ContextHolder extends Context {
 	}
 
 	/**
-	 * Delegates to the first child; returns an invalid result if no child is set.
+	 * Delegates to the first child; returns an invalid result if no child is set,
+	 * so that a parent searches its next children (a valid {@code null} would stop
+	 * the search and hide their values).
 	 */
 	@Override
 	public ContextSearchResult getValue(Object key) {
 		if (childContexts.isEmpty())
-			return new ContextSearchResult(this, key, null);
+			return ContextSearchResult.getInvalid(this, key);
 		Context ctx = childContexts.get(0);
 		return ctx.getValue(key);
 	}

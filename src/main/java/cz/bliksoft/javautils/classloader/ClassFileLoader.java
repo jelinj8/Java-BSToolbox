@@ -25,11 +25,11 @@ import java.util.stream.Stream;
  * </pre>
  *
  * Names are read from the class files, so file and folder names do not matter.
- * Before anything is defined, {@link #load()} checks that every entry is a class
- * file of a version this JVM reads, that no name is there twice, that no class is
- * in {@code java.*}, and that the nested and anonymous classes a class refers to
- * ({@code Outer$1}) are present. A new loader is created on every call. Works
- * without a compiler (a JRE).
+ * Before anything is defined, {@link #load()} checks that every entry is a
+ * class file of a version this JVM reads, that no name is there twice, that no
+ * class is in {@code java.*}, and that the nested and anonymous classes a class
+ * refers to ({@code Outer$1}) are present. A new loader is created on every
+ * call. Works without a compiler (a JRE).
  */
 public class ClassFileLoader {
 

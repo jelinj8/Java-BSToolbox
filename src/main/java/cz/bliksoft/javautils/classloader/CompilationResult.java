@@ -6,7 +6,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 
-/** What {@link SourceCompiler#compile()} produced: messages and, when it succeeded, the classes. */
+/**
+ * What {@link SourceCompiler#compile()} produced: messages and, when it
+ * succeeded, the classes.
+ */
 public final class CompilationResult implements LoadedClasses {
 
 	private final List<CompilerMessage> diagnostics;

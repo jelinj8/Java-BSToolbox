@@ -17,9 +17,9 @@ import java.util.regex.Pattern;
  * the proxy, and when the method returns, it leads to the target.
  *
  * <p>
- * Unlike {@link java.net.Proxy}, each connection can have its own credentials and
- * version of the protocol, without any settings of the JVM. A host name is resolved
- * by the proxy, an IP address is passed as it is.
+ * Unlike {@link java.net.Proxy}, each connection can have its own credentials
+ * and version of the protocol, without any settings of the JVM. A host name is
+ * resolved by the proxy, an IP address is passed as it is.
  */
 public final class ProxyHandshake {
 
@@ -41,8 +41,8 @@ public final class ProxyHandshake {
 		if (method[1] == 2 && user != null)
 			authenticate(in, out, user, password);
 		else if (method[1] != 0)
-			throw new IOException("The SOCKS proxy requires " + (user != null ? "another kind of" : "")
-					+ " authentication");
+			throw new IOException(
+					"The SOCKS proxy requires " + (user != null ? "another kind of" : "") + " authentication");
 
 		ByteArrayOutputStream request = new ByteArrayOutputStream();
 		request.write(new byte[] { 5, 1, 0 });
@@ -60,8 +60,8 @@ public final class ProxyHandshake {
 
 		byte[] answer = read(in, 4);
 		if (answer[1] != 0)
-			throw new IOException("The SOCKS proxy refused the connection to " + host + ":" + port + ": "
-					+ socks5Error(answer[1]));
+			throw new IOException(
+					"The SOCKS proxy refused the connection to " + host + ":" + port + ": " + socks5Error(answer[1]));
 		int length = answer[3] == 1 ? 4 : answer[3] == 4 ? 16 : read(in, 1)[0] & 0xff;
 		read(in, length + 2); // address used by the proxy
 	}
@@ -115,8 +115,7 @@ public final class ProxyHandshake {
 		proxy.getOutputStream().flush();
 		int code = read(proxy.getInputStream(), 8)[1];
 		if (code != 90)
-			throw new IOException(
-					"The SOCKS proxy refused the connection to " + host + ":" + port + ": error " + code);
+			throw new IOException("The SOCKS proxy refused the connection to " + host + ":" + port + ": error " + code);
 	}
 
 	/** @param user {@code null} when the proxy does not need credentials */

@@ -59,8 +59,8 @@ class FileSymlinkTest {
 		assertEquals("red", link.getAttribute("color"));
 
 		// a child added to the target afterwards (another resource merging into it)
-		root.importFile(FileObject.createChild(parseElement("<file name=\"later\"><file name=\"added\"/></file>"),
-				null, "other", false));
+		root.importFile(FileObject.createChild(parseElement("<file name=\"later\"><file name=\"added\"/></file>"), null,
+				"other", false));
 		assertEquals(1, link.getChildren().size());
 		assertEquals("added", link.getChildren().get(0).getName());
 	}

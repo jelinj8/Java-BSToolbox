@@ -17,7 +17,10 @@ import org.junit.jupiter.api.io.TempDir;
 import cz.bliksoft.javautils.classloader.CompilationResult;
 import cz.bliksoft.javautils.classloader.SourceCompiler;
 
-/** ClasspathUtils.forName: classes of a child class loader set as the context class loader. */
+/**
+ * ClasspathUtils.forName: classes of a child class loader set as the context
+ * class loader.
+ */
 class ClasspathUtilsTest {
 
 	@TempDir

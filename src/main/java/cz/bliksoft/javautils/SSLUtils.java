@@ -202,7 +202,8 @@ public class SSLUtils {
 	/**
 	 * Creates a context without changing settings of the JVM.
 	 *
-	 * @param trustStore       trusted certificates, {@code null} for those of the JVM
+	 * @param trustStore       trusted certificates, {@code null} for those of the
+	 *                         JVM
 	 * @param mergeSystemTrust whether to trust also the certificates the JVM trusts
 	 * @param keyStore         own certificate with its key, {@code null} for none
 	 * @param keyPassword      password of the key, {@code null} for none
@@ -226,7 +227,8 @@ public class SSLUtils {
 	}
 
 	/**
-	 * @param trustStore       trusted certificates, {@code null} for those of the JVM
+	 * @param trustStore       trusted certificates, {@code null} for those of the
+	 *                         JVM
 	 * @param mergeSystemTrust whether to trust also the certificates the JVM trusts
 	 */
 	public static X509ExtendedTrustManager createTrustManager(KeyStore trustStore, boolean mergeSystemTrust)
@@ -240,8 +242,8 @@ public class SSLUtils {
 	/**
 	 * Loads a key store, or certificates in the PEM format as trusted ones.
 	 *
-	 * @param type     type of the store, {@code PEM}, or {@code null} for the default
-	 *                 one, which recognizes both PKCS12 and JKS
+	 * @param type     type of the store, {@code PEM}, or {@code null} for the
+	 *                 default one, which recognizes both PKCS12 and JKS
 	 * @param password may be {@code null}
 	 */
 	public static KeyStore loadKeyStore(InputStream in, String type, char[] password)

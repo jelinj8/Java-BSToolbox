@@ -22,7 +22,10 @@ import java.util.jar.JarOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** mod-code.md 3.1, 3.2 and 11.1: every row of the table of the old loader works. */
+/**
+ * mod-code.md 3.1, 3.2 and 11.1: every row of the table of the old loader
+ * works.
+ */
 class SourceCompilerTest {
 
 	@TempDir
@@ -45,9 +48,10 @@ class SourceCompilerTest {
 
 	@Test
 	void oneClassWithALambda() throws Exception {
-		CompilationResult r = compile("package app; import java.util.concurrent.Callable; import java.util.function.Supplier;"
-				+ " public class Price implements Callable<Object> { public Object call() {"
-				+ " Supplier<String> s = () -> \"lambda\"; return s.get(); } }");
+		CompilationResult r = compile(
+				"package app; import java.util.concurrent.Callable; import java.util.function.Supplier;"
+						+ " public class Price implements Callable<Object> { public Object call() {"
+						+ " Supplier<String> s = () -> \"lambda\"; return s.get(); } }");
 		assertEquals(Arrays.asList("app.Price"), r.classNames());
 		assertEquals("lambda", call(r.mainClass()));
 	}
@@ -55,10 +59,8 @@ class SourceCompilerTest {
 	@Test
 	void anonymousNestedClassesAndASwitchOverAnEnum() throws Exception {
 		CompilationResult r = compile("package app; import java.util.concurrent.Callable;"
-				+ " public class Outer implements Callable<Object> {"
-				+ "  enum Color { RED, GREEN }"
-				+ "  static class Inner { String v() { return \"inner\"; } }"
-				+ "  public Object call() {"
+				+ " public class Outer implements Callable<Object> {" + "  enum Color { RED, GREEN }"
+				+ "  static class Inner { String v() { return \"inner\"; } }" + "  public Object call() {"
 				+ "   Runnable anon = new Runnable() { public void run() {} }; anon.run();"
 				+ "   String c; switch (Color.GREEN) { case RED: c = \"r\"; break; default: c = \"g\"; }"
 				+ "   return new Inner().v() + c; } }");
@@ -72,15 +74,17 @@ class SourceCompilerTest {
 	void aRecordWhereTheRuntimeHasThem() throws Exception {
 		if (ClassFileInfo.runtimeMajorVersion() < 60)
 			return; // Java 16+
-		CompilationResult r = compile("package app; public class Holder implements java.util.concurrent.Callable<Object> {"
-				+ " record Point(int x, int y) {} public Object call() { return new Point(1, 2).toString(); } }");
+		CompilationResult r = compile(
+				"package app; public class Holder implements java.util.concurrent.Callable<Object> {"
+						+ " record Point(int x, int y) {} public Object call() { return new Point(1, 2).toString(); } }");
 		assertEquals("Point[x=1, y=2]", call(r.mainClass()));
 	}
 
 	@Test
 	void aSecondTopLevelClassInTheSameSource() throws Exception {
-		CompilationResult r = compile("package app; public class First implements java.util.concurrent.Callable<Object> {"
-				+ " public Object call() { return new Second().v(); } } class Second { String v() { return \"second\"; } }");
+		CompilationResult r = compile(
+				"package app; public class First implements java.util.concurrent.Callable<Object> {"
+						+ " public Object call() { return new Second().v(); } } class Second { String v() { return \"second\"; } }");
 		assertEquals(Arrays.asList("app.First", "app.Second"), r.classNames());
 		assertEquals("app.First", r.mainClass().getName(), "the public one");
 		assertEquals("second", call(r.mainClass()));
@@ -119,8 +123,9 @@ class SourceCompilerTest {
 	@Test
 	void severalSourcesThatUseEachOther() throws Exception {
 		CompilationResult r = new SourceCompiler()
-				.source("A.java", "package x; public class A implements java.util.concurrent.Callable<Object> {"
-						+ " public Object call() { return y.z.B.twice(21); } }")
+				.source("A.java",
+						"package x; public class A implements java.util.concurrent.Callable<Object> {"
+								+ " public Object call() { return y.z.B.twice(21); } }")
 				.source("B.java", "package y.z; public class B { public static int twice(int v) { return v * 2; } }")
 				.source("C.java", "package x; import y.z.B; class C { int v = B.twice(1); }").compile();
 		assertTrue(r.isSuccess(), r.diagnostics().toString());
@@ -130,8 +135,9 @@ class SourceCompilerTest {
 
 	@Test
 	void messagesHaveLineAndColumn() {
-		CompilationResult r = new SourceCompiler().source("broken/Price.java", "package app;\npublic class Price {\n"
-				+ "  int v = \"text\";\n}\n").compile();
+		CompilationResult r = new SourceCompiler()
+				.source("broken/Price.java", "package app;\npublic class Price {\n" + "  int v = \"text\";\n}\n")
+				.compile();
 		assertFalse(r.isSuccess());
 		CompilerMessage error = r.errors().get(0);
 		assertEquals("broken/Price.java", error.source());
@@ -144,7 +150,8 @@ class SourceCompilerTest {
 	@Test
 	void typesThatOnlyTheParentLoaderKnows() throws Exception {
 		// a library compiled into a folder and a jar that are not on java.class.path
-		CompilationResult lib = compile("package lib; public class Tax { public static int of(int v) { return v / 10; } }");
+		CompilationResult lib = compile(
+				"package lib; public class Tax { public static int of(int v) { return v / 10; } }");
 		File folder = temp.resolve("classes").toFile();
 		File file = new File(folder, "lib/Tax.class");
 		file.getParentFile().mkdirs();

@@ -16,8 +16,8 @@ import cz.bliksoft.javautils.exceptions.InitializationException;
 import cz.bliksoft.javautils.modules.Modules;
 
 /**
- * {@link FileSystem#importXmlStrict} throws where {@code importXml} only logs, and
- * {@link Modules#reset()} forgets the modules.
+ * {@link FileSystem#importXmlStrict} throws where {@code importXml} only logs,
+ * and {@link Modules#reset()} forgets the modules.
  */
 class StrictImportTest {
 
@@ -59,12 +59,15 @@ class StrictImportTest {
 		String name = folder();
 		FileSystem fs = FileSystem.getDefault();
 		fs.importXmlStrict(xml("<file name=\"" + name + "\"><file name=\"r\" type=\"a\"/></file>"), "first");
-		InitializationException e = assertThrows(InitializationException.class, () -> fs.importXmlStrict(
-				xml("<file name=\"" + name + "\"><file name=\"r\" type=\"b\"/></file>"), "second"));
+		InitializationException e = assertThrows(InitializationException.class, () -> fs
+				.importXmlStrict(xml("<file name=\"" + name + "\"><file name=\"r\" type=\"b\"/></file>"), "second"));
 		assertTrue(e.getMessage().contains("replace"), e.getMessage());
 		assertEquals("a", FileSystem.getFile(name + "/r").getType());
 
-		fs.importXml(xml("<file name=\"" + name + "\"><file name=\"r\" type=\"b\"><attribute name=\"x\" value=\"1\"/></file></file>"), "lenient");
+		fs.importXml(
+				xml("<file name=\"" + name
+						+ "\"><file name=\"r\" type=\"b\"><attribute name=\"x\" value=\"1\"/></file></file>"),
+				"lenient");
 		assertEquals("a", FileSystem.getFile(name + "/r").getType());
 		assertEquals("1", FileSystem.getFile(name + "/r").getAttribute("x"));
 

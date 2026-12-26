@@ -261,7 +261,8 @@ public final class FileSystem {
 					try {
 						target.importFile(fo);
 					} catch (Exception e) {
-						throw new InitializationException("Importing file object " + fo.getFullPath() + ": " + e.getMessage(), e);
+						throw new InitializationException(
+								"Importing file object " + fo.getFullPath() + ": " + e.getMessage(), e);
 					}
 					if (writable && owner != null) {
 						owner.addRoot(fo);

@@ -4,16 +4,21 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Classes compiled by {@link SourceCompiler} or read by {@link ClassFileLoader},
- * in a class loader of their own. Names come from the classes themselves, never
- * from file names.
+ * Classes compiled by {@link SourceCompiler} or read by
+ * {@link ClassFileLoader}, in a class loader of their own. Names come from the
+ * classes themselves, never from file names.
  */
 public interface LoadedClasses {
 
-	/** @return top-level classes in the order they were found, for example {@code app.Price} */
+	/**
+	 * @return top-level classes in the order they were found, for example
+	 *         {@code app.Price}
+	 */
 	List<String> classNames();
 
-	/** @return all classes, nested and anonymous ones included ({@code app.Price$1}) */
+	/**
+	 * @return all classes, nested and anonymous ones included ({@code app.Price$1})
+	 */
 	Set<String> allClassNames();
 
 	/**
@@ -25,13 +30,19 @@ public interface LoadedClasses {
 
 	/**
 	 * @return the only public top-level class, else the only top-level class
-	 * @throws IllegalStateException when that is not one class; the message lists them
+	 * @throws IllegalStateException when that is not one class; the message lists
+	 *                               them
 	 */
 	Class<?> mainClass();
 
-	/** @return the loader of these classes; its parent is the one given to the builder */
+	/**
+	 * @return the loader of these classes; its parent is the one given to the
+	 *         builder
+	 */
 	ClassLoader classLoader();
 
-	/** @return the bytes of a class of this result, {@code null} for another name */
+	/**
+	 * @return the bytes of a class of this result, {@code null} for another name
+	 */
 	byte[] classBytes(String className);
 }

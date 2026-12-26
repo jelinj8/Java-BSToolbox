@@ -23,7 +23,10 @@ class InMemoryClasses implements LoadedClasses {
 		this.topLevel = Collections.unmodifiableList(topLevel(classes.keySet()));
 	}
 
-	/** A name is nested when the part before one of its {@code $} is a class of the result too. */
+	/**
+	 * A name is nested when the part before one of its {@code $} is a class of the
+	 * result too.
+	 */
 	static List<String> topLevel(Set<String> names) {
 		List<String> result = new ArrayList<String>();
 		for (String name : names)
@@ -64,8 +67,8 @@ class InMemoryClasses implements LoadedClasses {
 		}
 		List<String> candidates = publicOnes.size() == 1 ? publicOnes : topLevel;
 		if (candidates.size() != 1)
-			throw new IllegalStateException("Not one main class: " + (publicOnes.isEmpty() ? topLevel : publicOnes)
-					+ "; choose one by name");
+			throw new IllegalStateException(
+					"Not one main class: " + (publicOnes.isEmpty() ? topLevel : publicOnes) + "; choose one by name");
 		try {
 			return load(candidates.get(0));
 		} catch (ClassNotFoundException e) {

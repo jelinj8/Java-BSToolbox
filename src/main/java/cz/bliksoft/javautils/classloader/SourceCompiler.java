@@ -44,7 +44,9 @@ import javax.tools.ToolProvider;
  *
  * <pre>
  * CompilationResult r = new SourceCompiler().parent(loader).options("-parameters").source(text).compile();
- * r.diagnostics(); r.classNames(); Class&lt;?&gt; c = r.mainClass();
+ * r.diagnostics();
+ * r.classNames();
+ * Class&lt;?&gt; c = r.mainClass();
  * </pre>
  *
  * <ul>
@@ -53,8 +55,8 @@ import javax.tools.ToolProvider;
  * <li>Every class the compiler produces (nested, anonymous, several top-level
  * classes) is kept under its own name; each result has a new class loader.</li>
  * <li>Types are resolved through the parent class loader too, so classes of
- * jars that are not on {@code java.class.path} (an application server, a
- * Spring Boot jar, an earlier result) can be used.</li>
+ * jars that are not on {@code java.class.path} (an application server, a Spring
+ * Boot jar, an earlier result) can be used.</li>
  * </ul>
  * Needs a JDK ({@link #isAvailable()}).
  */
@@ -65,7 +67,10 @@ public class SourceCompiler {
 	private final List<String> options = new ArrayList<String>();
 	private final List<String[]> sources = new ArrayList<String[]>();
 
-	/** @return whether this runtime has a compiler (a JDK, not a JRE or a reduced image) */
+	/**
+	 * @return whether this runtime has a compiler (a JDK, not a JRE or a reduced
+	 *         image)
+	 */
 	public static boolean isAvailable() {
 		try {
 			return ToolProvider.getSystemJavaCompiler() != null;
@@ -74,7 +79,10 @@ public class SourceCompiler {
 		}
 	}
 
-	/** Types are resolved through this loader, and it is the parent of the result's loader. */
+	/**
+	 * Types are resolved through this loader, and it is the parent of the result's
+	 * loader.
+	 */
 	public SourceCompiler parent(ClassLoader loader) {
 		this.parent = loader;
 		return this;
@@ -217,7 +225,8 @@ public class SourceCompiler {
 		}
 
 		ParentClass(String binaryName, URL url, byte[] bytes) {
-			// jar: URIs have no path, which SimpleJavaFileObject needs; the URL is only read
+			// jar: URIs have no path, which SimpleJavaFileObject needs; the URL is only
+			// read
 			super(URI.create("parent:///" + binaryName.replace('.', '/') + ".class"), Kind.CLASS);
 			this.binaryName = binaryName;
 			this.url = url;
@@ -240,7 +249,10 @@ public class SourceCompiler {
 	private static final class Manager extends ForwardingJavaFileManager<StandardJavaFileManager> {
 		private final ClassLoader parent;
 		private final Map<String, byte[]> output;
-		/** package name to classes, of the parent loaders' class path roots; filled lazily */
+		/**
+		 * package name to classes, of the parent loaders' class path roots; filled
+		 * lazily
+		 */
 		private Map<String, List<ParentClass>> index;
 		private final List<JarFile> opened = new ArrayList<JarFile>();
 
@@ -251,16 +263,16 @@ public class SourceCompiler {
 		}
 
 		@Override
-		public JavaFileObject getJavaFileForOutput(Location location, String className, Kind kind,
-				FileObject sibling) throws IOException {
+		public JavaFileObject getJavaFileForOutput(Location location, String className, Kind kind, FileObject sibling)
+				throws IOException {
 			if (kind == Kind.CLASS)
 				return new OutputClass(className, output);
 			return super.getJavaFileForOutput(location, className, kind, sibling);
 		}
 
 		@Override
-		public Iterable<JavaFileObject> list(Location location, String packageName, Set<Kind> kinds,
-				boolean recurse) throws IOException {
+		public Iterable<JavaFileObject> list(Location location, String packageName, Set<Kind> kinds, boolean recurse)
+				throws IOException {
 			Iterable<JavaFileObject> standard = super.list(location, packageName, kinds, recurse);
 			if (location != StandardLocation.CLASS_PATH || !kinds.contains(Kind.CLASS) || parent == null)
 				return standard;
@@ -336,7 +348,8 @@ public class SourceCompiler {
 				return;
 			}
 			String text = url.toString();
-			URL jarUrl = new URL(text.startsWith("jar:") ? (text.endsWith("!/") ? text : text + "!/") : "jar:" + text + "!/");
+			URL jarUrl = new URL(
+					text.startsWith("jar:") ? (text.endsWith("!/") ? text : text + "!/") : "jar:" + text + "!/");
 			URLConnection connection = jarUrl.openConnection();
 			if (connection instanceof JarURLConnection) {
 				connection.setUseCaches(false);

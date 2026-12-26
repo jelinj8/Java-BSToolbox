@@ -17,8 +17,8 @@ import java.util.regex.Pattern;
 
 /**
  * Chooses a proxy by regular expressions matched against the whole URI; the
- * first added one which matches wins. Other selectors can be added before and after
- * the expressions. Thread-safe.
+ * first added one which matches wins. Other selectors can be added before and
+ * after the expressions. Thread-safe.
  */
 public class PatternProxySelector extends ProxySelector {
 

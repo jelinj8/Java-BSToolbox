@@ -59,7 +59,9 @@ class PolynomialParser {
 		return new Comparison(operator, left, right);
 	}
 
-	/** @return the operator without its synonyms, {@code null} when there is none */
+	/**
+	 * @return the operator without its synonyms, {@code null} when there is none
+	 */
 	private String parseComparisonOperator() {
 		skipWhitespace();
 		for (String operator : COMPARISONS) {

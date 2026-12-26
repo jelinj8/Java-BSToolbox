@@ -50,8 +50,10 @@ class ClassFileLoaderTest {
 			Files.write(f.toPath(), r.classBytes(name));
 		}
 		LoadedClasses loaded = new ClassFileLoader().addFolder(temp).load();
-		assertEquals(new java.util.TreeSet<String>(r.allClassNames()), new java.util.TreeSet<String>(loaded.allClassNames()));
-		assertTrue(loaded.classNames().containsAll(Arrays.asList("app.Outer", "app.Helper")), loaded.classNames().toString());
+		assertEquals(new java.util.TreeSet<String>(r.allClassNames()),
+				new java.util.TreeSet<String>(loaded.allClassNames()));
+		assertTrue(loaded.classNames().containsAll(Arrays.asList("app.Outer", "app.Helper")),
+				loaded.classNames().toString());
 		assertEquals("app.Outer", loaded.mainClass().getName());
 		assertEquals("inner!", call(loaded.mainClass()));
 	}
@@ -96,7 +98,9 @@ class ClassFileLoaderTest {
 		ClassFileException e = assertThrows(ClassFileException.class,
 				() -> new ClassFileLoader().add("Helper.class", bytes).load());
 		assertTrue(e.getMessage().contains("compiled for Java 55 (class file 99)"), e.getMessage());
-		assertTrue(e.getMessage().contains("this JVM reads Java " + ClassFileInfo.javaVersion(ClassFileInfo.runtimeMajorVersion())),
+		assertTrue(
+				e.getMessage().contains(
+						"this JVM reads Java " + ClassFileInfo.javaVersion(ClassFileInfo.runtimeMajorVersion())),
 				e.getMessage());
 	}
 
@@ -122,7 +126,8 @@ class ClassFileLoaderTest {
 		assertTrue(user.isSuccess(), user.diagnostics().toString());
 		assertEquals(21, call(user.mainClass()));
 		// a class that the parent has is the parent's
-		LoadedClasses shadow = new ClassFileLoader().parent(loaded.classLoader()).add(lib.classBytes("lib.Rate")).load();
+		LoadedClasses shadow = new ClassFileLoader().parent(loaded.classLoader()).add(lib.classBytes("lib.Rate"))
+				.load();
 		assertEquals(loaded.load("lib.Rate"), shadow.load("lib.Rate"));
 	}
 

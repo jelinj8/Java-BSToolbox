@@ -120,7 +120,8 @@ class CompiledPolynomialTest {
 
 	@Test
 	void syntaxErrorsAreReportedByCompile() {
-		for (String s : new String[] { "", "1 +", "(1", "abs(1", "1 2", "1.2.3", "#", "$a(1)", "1 >", "> 1", "1 ! 2", "1 => 2", "1 > = 2", "1 < 2 < 3", "a = b = c", "!1" }) {
+		for (String s : new String[] { "", "1 +", "(1", "abs(1", "1 2", "1.2.3", "#", "$a(1)", "1 >", "> 1", "1 ! 2",
+				"1 => 2", "1 > = 2", "1 < 2 < 3", "a = b = c", "!1" }) {
 			IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
 					() -> PolynomialEvaluator.compile(s), s);
 			assertTrue(e.getMessage().startsWith("Error compiling '" + s + "': "), e.getMessage());

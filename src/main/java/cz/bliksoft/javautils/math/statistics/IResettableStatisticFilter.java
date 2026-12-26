@@ -4,8 +4,8 @@ package cz.bliksoft.javautils.math.statistics;
 public interface IResettableStatisticFilter extends IStatisticFilter {
 
 	/**
-	 * Starts a new period. No value is lost or counted twice, also when other threads
-	 * add values meanwhile.
+	 * Starts a new period. No value is lost or counted twice, also when other
+	 * threads add values meanwhile.
 	 *
 	 * @return a separate filter with the results of the ended period
 	 */

@@ -77,8 +77,8 @@ public class Context {
 	 * Registers a context as a child of this one; no-op if already registered or
 	 * null.
 	 *
-	 * @throws IllegalArgumentException for the context itself, which would make
-	 *                                  the hierarchy endless
+	 * @throws IllegalArgumentException for the context itself, which would make the
+	 *                                  hierarchy endless
 	 */
 	public void addContext(Context context) {
 		if (context == null)

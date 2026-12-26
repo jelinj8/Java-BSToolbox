@@ -6,8 +6,8 @@ import java.util.function.LongSupplier;
 /**
  * Measures events per second over a sliding time window, like
  * {@link ThroughputFilter}, but counts them in short intervals instead of
- * remembering each one. Its memory depends only on the window, and the result is
- * accurate to one interval. Thread-safe.
+ * remembering each one. Its memory depends only on the window, and the result
+ * is accurate to one interval. Thread-safe.
  */
 public class BucketedThroughputFilter implements IStatisticFilter {
 

@@ -7,8 +7,8 @@ import javax.tools.SimpleJavaFileObject;
 
 /**
  * Compiles and loads classes from a source of type {@code T} (a string, a file,
- * a stream), built on {@link SourceCompiler}; {@link #createNewInstance} caches by
- * class name and source.
+ * a stream), built on {@link SourceCompiler}; {@link #createNewInstance} caches
+ * by class name and source.
  */
 
 @SuppressWarnings({ "unchecked", "rawtypes" })
@@ -47,13 +47,15 @@ public abstract class AbstractSourceClassLoader<T, U> extends ClassLoader {
 	 * call gives a new class loader (a child of this loader's parent), so a changed
 	 * source gives a new class.
 	 *
-	 * @param className  e.g. test.MyClass; selects the class of the source, {@code null}
-	 *                   for the main class (the only public top-level class)
+	 * @param className  e.g. test.MyClass; selects the class of the source,
+	 *                   {@code null} for the main class (the only public top-level
+	 *                   class)
 	 * @param javaSource source content, type dependent on implementation (basically
 	 *                   content of .java file)
 	 * @return loaded {@code Class<?>}, e.g. to create instance and cast to known
 	 *         interface or to use reflection calls
-	 * @throws Exception with the compiler's messages when the source does not compile
+	 * @throws Exception with the compiler's messages when the source does not
+	 *                   compile
 	 */
 	public Class<?> compileAndLoad(String className, T javaSource) throws Exception {
 		if (!SourceCompiler.isAvailable())

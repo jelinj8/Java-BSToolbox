@@ -17,9 +17,9 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Listens on a local port and forwards every connection to a target, which may be
- * reached through a proxy. A client which does not support proxies connects to the
- * local port instead of the target. It works like {@code ssh -L}.
+ * Listens on a local port and forwards every connection to a target, which may
+ * be reached through a proxy. A client which does not support proxies connects
+ * to the local port instead of the target. It works like {@code ssh -L}.
  */
 public class PortForwarder implements Closeable {
 
@@ -139,8 +139,8 @@ public class PortForwarder implements Closeable {
 	 *
 	 * @param local             address to listen on, port 0 for any free one
 	 * @param connector         opens connections to the target
-	 * @param executor          runs the forwarding; it must have enough threads, two
-	 *                          for each connection and one for listening
+	 * @param executor          runs the forwarding; it must have enough threads,
+	 *                          two for each connection and one for listening
 	 * @param maxConnections    other clients wait
 	 * @param idleTimeoutMillis closes connections without any data, 0 for never
 	 */

@@ -25,7 +25,10 @@ public final class CompilerMessage {
 		return severity;
 	}
 
-	/** @return the label of the source (its path, or {@code source #n}), {@code null} for none */
+	/**
+	 * @return the label of the source (its path, or {@code source #n}),
+	 *         {@code null} for none
+	 */
 	public String source() {
 		return source;
 	}

@@ -51,17 +51,28 @@ public final class ClassFileInfo {
 				case 7: // Class
 					classNameIndex[i] = in.readUnsignedShort();
 					break;
-				case 8: case 16: case 19: case 20: // String, MethodType, Module, Package
+				case 8:
+				case 16:
+				case 19:
+				case 20: // String, MethodType, Module, Package
 					in.readUnsignedShort();
 					break;
 				case 15: // MethodHandle
 					in.readUnsignedByte();
 					in.readUnsignedShort();
 					break;
-				case 3: case 4: case 9: case 10: case 11: case 12: case 17: case 18:
+				case 3:
+				case 4:
+				case 9:
+				case 10:
+				case 11:
+				case 12:
+				case 17:
+				case 18:
 					in.readInt();
 					break;
-				case 5: case 6: // Long, Double: two entries
+				case 5:
+				case 6: // Long, Double: two entries
 					in.readLong();
 					i++;
 					break;
@@ -101,7 +112,9 @@ public final class ClassFileInfo {
 		return accessFlags;
 	}
 
-	/** @return binary names of classes in the constant pool (arrays as descriptors) */
+	/**
+	 * @return binary names of classes in the constant pool (arrays as descriptors)
+	 */
 	public List<String> referencedClasses() {
 		return referencedClasses;
 	}
@@ -111,14 +124,18 @@ public final class ClassFileInfo {
 		return name.equals("module-info") || name.endsWith(".package-info") || name.equals("package-info");
 	}
 
-	/** @return the class file major version this JVM reads at most (52 for Java 8) */
+	/**
+	 * @return the class file major version this JVM reads at most (52 for Java 8)
+	 */
 	public static int runtimeMajorVersion() {
 		String spec = System.getProperty("java.specification.version", "1.8");
 		int feature = spec.startsWith("1.") ? Integer.parseInt(spec.substring(2)) : Integer.parseInt(spec);
 		return 44 + feature;
 	}
 
-	/** @return the Java version of a class file major version, for example 21 for 65 */
+	/**
+	 * @return the Java version of a class file major version, for example 21 for 65
+	 */
 	public static int javaVersion(int major) {
 		return major - 44;
 	}

@@ -4,7 +4,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Class files that cannot be loaded together; {@link #problems()} lists every reason. */
+/**
+ * Class files that cannot be loaded together; {@link #problems()} lists every
+ * reason.
+ */
 public class ClassFileException extends IllegalArgumentException {
 
 	private static final long serialVersionUID = 1L;

@@ -37,17 +37,38 @@ jobs:
           git clone --depth 1 --branch "${{ github.ref_name }}" \
             "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@${{ vars.REGISTRY_URL }}/${{ github.repository }}.git" src
 
+      # The BOM (cz.bliksoft.java:dependency-management, SNAPSHOT) is read from the registry of
+      # this org; without the repository below the build works only when another job happened to
+      # install the BOM into the shared local repo. Reading needs auth even for a public org, so
+      # every mvn call that loads the project needs these settings and MVN_TOKEN.
       - name: Write Maven settings.xml
         run: |
-          cat > settings.xml <<'SETTINGSEOF'
+          cat > settings.xml <<SETTINGSEOF
           <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
             <servers>
               <server>
                 <id>forgejo-deploy</id>
                 <username>bot</username>
-                <password>${env.MVN_TOKEN}</password>
+                <password>\${env.MVN_TOKEN}</password>
+              </server>
+              <server>
+                <id>forgejo-Bliksoft-public</id>
+                <username>bot</username>
+                <password>\${env.MVN_TOKEN}</password>
               </server>
             </servers>
+            <profiles>
+              <profile>
+                <id>extra-repos</id>
+                <repositories>
+                  <repository>
+                    <id>forgejo-Bliksoft-public</id>
+                    <url>https://${{ vars.REGISTRY_URL }}/api/packages/Bliksoft-public/maven</url>
+                  </repository>
+                </repositories>
+              </profile>
+            </profiles>
+            <activeProfiles><activeProfile>extra-repos</activeProfile></activeProfiles>
           </settings>
           SETTINGSEOF
 
@@ -59,13 +80,17 @@ jobs:
       # harmless no-op, and it may gain one later.
       - name: Build and test
         working-directory: src
-        run: mvn -B -U verify
+        run: mvn -B -U verify -s ../settings.xml
+        env:
+          MVN_TOKEN: ${{ secrets.ORG_PACKAGES_TOKEN }}
 
       - name: Determine current version/coordinates
         working-directory: src
         run: |
-          echo "VERSION=$(mvn -B -q help:evaluate -Dexpression=revision -DforceStdout)" >> "$GITHUB_ENV"
-          echo "ARTIFACT_ID=$(mvn -B -q help:evaluate -Dexpression=project.artifactId -DforceStdout)" >> "$GITHUB_ENV"
+          echo "VERSION=$(mvn -B -q -s ../settings.xml help:evaluate -Dexpression=revision -DforceStdout)" >> "$GITHUB_ENV"
+          echo "ARTIFACT_ID=$(mvn -B -q -s ../settings.xml help:evaluate -Dexpression=project.artifactId -DforceStdout)" >> "$GITHUB_ENV"
+        env:
+          MVN_TOKEN: ${{ secrets.ORG_PACKAGES_TOKEN }}
 
       - name: Deploy
         working-directory: src

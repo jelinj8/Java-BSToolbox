@@ -875,6 +875,10 @@ public class FileObject implements Comparable<Object> {
 
 	private static HashMap<String, FileObject> namedFiles = new HashMap<>();
 
+	static void forgetIds() {
+		namedFiles.clear();
+	}
+
 	public static FileObject getFileByID(String id) {
 		return namedFiles.get(id);
 	}

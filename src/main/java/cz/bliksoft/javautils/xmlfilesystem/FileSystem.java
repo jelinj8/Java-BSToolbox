@@ -293,11 +293,23 @@ public final class FileSystem {
 
 	private static FileSystem instance;
 
+	/**
+	 * Forgets the whole filesystem: the files, their IDs and the translations.
+	 * The next {@link #getDefault()} starts empty, so that modules loaded again
+	 * after {@link cz.bliksoft.javautils.modules.Modules#reset()} are not merged
+	 * into what they imported before.
+	 */
+	public static synchronized void reset() {
+		instance = null;
+		FileObject.forgetIds();
+		translations.clear();
+	}
+
 	public static FileObject getRoot() {
 		return getDefault().root;
 	}
 
-	public static FileSystem getDefault() {
+	public static synchronized FileSystem getDefault() {
 		if (instance == null) {
 			instance = new FileSystem();
 		}

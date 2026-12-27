@@ -2,6 +2,7 @@ package cz.bliksoft.javautils.xmlfilesystem;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -90,5 +91,19 @@ class StrictImportTest {
 		Modules.reset();
 		assertTrue(Modules.getModules().isEmpty());
 		Modules.reset(); // twice is harmless
+	}
+
+	/** After a reset, importing the same resource again is no merge into the old files. */
+	@Test
+	void resetStartsAnEmptyFilesystem() {
+		String name = folder();
+		String content = "<file name=\"" + name + "\" id=\"" + name + "\"><file name=\"a\"/></file>";
+		FileSystem.getDefault().importXml(xml(content), "again.xml");
+		assertNotNull(FileSystem.getRoot().getFile(name + "/a"));
+		FileSystem.reset();
+		assertNull(FileSystem.getRoot().getFile(name));
+		assertNull(FileObject.getFileByID(name));
+		FileSystem.getDefault().importXml(xml(content), "again.xml");
+		assertNotNull(FileSystem.getRoot().getFile(name + "/a"));
 	}
 }

@@ -31,46 +31,21 @@ jobs:
     # dependencies persist across separate job runs too.
     env:
       MAVEN_OPTS: "-Dmaven.repo.local=/tmp/m2-repo"
+      MAVEN_OWNERS: "Bliksoft-public"
     steps:
       - name: Clone repository
         run: |
           git clone --depth 1 --branch "${{ github.ref_name }}" \
             "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@${{ vars.REGISTRY_URL }}/${{ github.repository }}.git" src
 
-      # The BOM (cz.bliksoft.java:dependency-management, SNAPSHOT) is read from the registry of
-      # this org; without the repository below the build works only when another job happened to
-      # install the BOM into the shared local repo. Reading needs auth even for a public org, so
-      # every mvn call that loads the project needs these settings and MVN_TOKEN.
+      # Maven Central and the registries of MAVEN_OWNERS, for dependencies and plugins; the script is
+      # in the maven-jdk image. The BOM (cz.bliksoft.java:dependency-management, SNAPSHOT) is read
+      # from the registry of this org, so every mvn call that loads the project needs these settings
+      # and MVN_TOKEN (Maven sends the login of these settings to a public registry too).
       - name: Write Maven settings.xml
-        run: |
-          cat > settings.xml <<SETTINGSEOF
-          <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
-            <servers>
-              <server>
-                <id>forgejo-deploy</id>
-                <username>bot</username>
-                <password>\${env.MVN_TOKEN}</password>
-              </server>
-              <server>
-                <id>forgejo-Bliksoft-public</id>
-                <username>bot</username>
-                <password>\${env.MVN_TOKEN}</password>
-              </server>
-            </servers>
-            <profiles>
-              <profile>
-                <id>extra-repos</id>
-                <repositories>
-                  <repository>
-                    <id>forgejo-Bliksoft-public</id>
-                    <url>https://${{ vars.REGISTRY_URL }}/api/packages/Bliksoft-public/maven</url>
-                  </repository>
-                </repositories>
-              </profile>
-            </profiles>
-            <activeProfiles><activeProfile>extra-repos</activeProfile></activeProfiles>
-          </settings>
-          SETTINGSEOF
+        run: forgejo-maven-settings > settings.xml
+        env:
+          REGISTRY_URL: ${{ vars.REGISTRY_URL }}
 
       # -U forces Maven to re-check the registry for newer SNAPSHOT dependencies every run,
       # rather than trusting its default once-per-day update policy - necessary now that the

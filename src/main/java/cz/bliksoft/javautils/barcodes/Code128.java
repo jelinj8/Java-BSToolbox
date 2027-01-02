@@ -3,190 +3,236 @@ package cz.bliksoft.javautils.barcodes;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontFormatException;
-import java.awt.FontMetrics;
 import java.awt.Graphics2D;
-import java.awt.GraphicsEnvironment;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.util.logging.Logger;
-
-import javax.swing.JLabel;
+import java.io.InputStream;
+import java.util.Arrays;
 
 /**
- * https://grandzebu.net/informatique/codbar-en/code128.htm Jean-Luc BLOECHLE:
- * https://grandzebu.net/informatique/codbar/code128_java2.asc
- *
- * fixed compression for multiple consecutive numbers (one char shorter in some
- * cases, e.g. Hi12345 -startC H i 1 switchB 23 45 check STOP- instead of
- * -startC H i switchB 12 34 switchC 5 check STOP- )
- *
- * fixed charcodes for attached repaired font
- *
- * @author jelinj8
- *
+ * Code 128 (ISO/IEC 15417) for printable ASCII (32-126), with the code sets B
+ * and C: the encoding with the fewest symbols.
+ * <p>
+ * The barcode is available as symbol values ({@link #encode(String)}), as an
+ * image ({@link #getImage(String, int)}) or as a text for a Code 128 font
+ * ({@link #codeIt(String)}), such as the bundled one ({@link #getFont()}).
  */
 public class Code128 {
 
-	static Logger log = Logger.getLogger(Code128.class.getName());
+	private static final int CODE_C = 99;
+	private static final int CODE_B = 100;
+	private static final int START_B = 104;
+	private static final int START_C = 105;
+	private static final int STOP = 106;
+	private static final int CHECK_MODULO = 103;
 
-	private static final int CODE_OFFSET = -5;
-//	private static final int CODE_A = 206 + CODE_OFFSET;
-	private static final int CODE_B = 205 + CODE_OFFSET;
-	private static final int CODE_C = 204 + CODE_OFFSET;
-//	private static final int START_A = 208 + CODE_OFFSET;
-	private static final int START_B = 209 + CODE_OFFSET;
-	private static final int START_C = 210 + CODE_OFFSET;
-	private static final int STOP = 211 + CODE_OFFSET;
+	/** Modules of a symbol; the stop symbol has {@link #STOP_MODULES}. */
+	private static final int SYMBOL_MODULES = 11;
+	private static final int STOP_MODULES = 13;
 
-	private static Font code128Font = null;
+	/**
+	 * The symbols by their values: widths in modules, a bar first, then alternately
+	 * spaces and bars.
+	 */
+	private static final String[] PATTERNS = { //
+			"212222", "222122", "222221", "121223", "121322", "131222", "122213", "122312", "132212", "221213",
+			"221312", "231212", "112232", "122132", "122231", "113222", "123122", "123221", "223211", "221132",
+			"221231", "213212", "223112", "312131", "311222", "321122", "321221", "312212", "322112", "322211",
+			"212123", "212321", "232121", "111323", "131123", "131321", "112313", "132113", "132311", "211313",
+			"231113", "231311", "112133", "112331", "132131", "113123", "113321", "133121", "313121", "211331",
+			"231131", "213113", "213311", "213131", "311123", "311321", "331121", "312113", "312311", "332111",
+			"314111", "221411", "431111", "111224", "111422", "121124", "121421", "141122", "141221", "112214",
+			"112412", "122114", "122411", "142112", "142211", "241211", "221114", "413111", "241112", "134111",
+			"111242", "121142", "121241", "114212", "124112", "124211", "411212", "421112", "421211", "212141",
+			"214121", "412121", "111143", "111341", "131141", "114113", "114311", "411113", "411311", "113141",
+			"114131", "311141", "411131", "211412", "211214", "211232", "2331112" };
 
-	{
-		getFont();
-	}
+	/**
+	 * The bundled font, next to this class: family "Code 128", generated from the
+	 * symbol table by Code128FontGenerator (test sources). The start and stop
+	 * symbols include the quiet zones.
+	 */
+	public static final String FONT_RESOURCE = "code128_fixed.ttf"; //$NON-NLS-1$
 
-	public static Font getFont() {
-		if (code128Font != null)
-			return code128Font;
+	/** Symbol 0 in the font, as a character that is not a space. */
+	public static final char SYMBOL_0 = 207;
 
-		try {
-			code128Font = Font.createFont(Font.TRUETYPE_FONT, Code128.class.getResourceAsStream("code128_fixed.ttf"));
-			// .deriveFont(Font.TRUETYPE_FONT, 50);
-			GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
-			ge.registerFont(code128Font);
-			log.info("Loaded and registered font: " + code128Font.getFontName());
-		} catch (FontFormatException | IOException e) {
-			log.severe("Failed to load code128 font.");
-			e.printStackTrace();
-			code128Font = new JLabel().getFont();
-		}
+	private static Font font;
 
-		return code128Font;
-	}
-
-	private static int testNumeric(char[] text, int i, int mini) {
-		mini--;
-		if (i + mini < text.length)
-			for (; mini >= 0; mini--)
-				if ((text[i + mini] < 48) || (text[i + mini] > 57))
-					break;
-		return mini;
-	}
-
-	private static boolean evenDigits(char[] text, int startAt) {
-		boolean result = true;
-		while (startAt < text.length) {
-			if ((text[startAt] < 48) || (text[startAt] > 57))
-				break;
-			startAt++;
-			result = !result;
-		}
-		return result;
+	private Code128() {
 	}
 
 	/**
-	 * Barcode 128 encoder...<br>
-	 * Example: System.out.println(Code128.codeIt("Hello World"));
+	 * The bundled font for texts of {@link #codeIt(String)}, size 1; use
+	 * {@link Font#deriveFont(float)}. A module is 50/2048 of the font size wide.
 	 *
-	 * @param textToCode the text you want to code
-	 * @return the encoded text
+	 * @return the font
 	 */
-	public static String codeIt(String textToCode) {
-		char[] text = textToCode.toCharArray();
-		int checksum = 0; // caractère de vérification du texte codé
-		int mini; // nb de caractères numériques suivants
-		int char2; // traitement de 2 caractères à la fois
-		boolean tableB = true; // booléen pour vérifier si on doit utiliser la table B du code 128
+	public static synchronized Font getFont() {
+		if (font == null) {
+			try (InputStream in = Code128.class.getResourceAsStream(FONT_RESOURCE)) {
+				font = Font.createFont(Font.TRUETYPE_FONT, in);
+			} catch (IOException | FontFormatException e) {
+				throw new IllegalStateException("The Code 128 font cannot be loaded", e); //$NON-NLS-1$
+			}
+		}
+		return font;
+	}
 
-		String code128 = "";
+	/** Widths of bars and spaces of a symbol in modules, a bar first. */
+	static int[] pattern(int symbol) {
+		String pattern = PATTERNS[symbol];
+		int[] widths = new int[pattern.length()];
+		for (int i = 0; i < widths.length; i++)
+			widths[i] = pattern.charAt(i) - '0';
+		return widths;
+	}
 
-		for (char c : text)
-			if ((c < 32) || (c > 126))
+	/**
+	 * Encodes a text.
+	 *
+	 * @param text the text
+	 * @return values of all symbols, from the start to the stop symbol;
+	 *         {@code null} if the text has characters other than printable ASCII
+	 */
+	public static int[] encode(String text) {
+		int n = text.length();
+		for (int i = 0; i < n; i++)
+			if (text.charAt(i) < 32 || text.charAt(i) > 126)
 				return null;
 
-		for (int i = 0; i < text.length;) {
-			if (tableB) {
-				// intéressant de passer en table C pour 4 chiffres au début ou a la fin ou pour
-				// 6 chiffres
-				mini = ((i == 0) || (i + 3 == text.length - 1) ? 4 : 6);
-
-				// si les mini caractères à partir de index sont numériques, alors mini = 0
-				mini = testNumeric(text, i, mini);
-
-				// switch to C only for odd count of following digits
-				if (mini < 0 && !evenDigits(text, i))
-					mini = 0;
-
-				// si mini < 0 on passe en table C
-				if (mini < 0) {
-					code128 += (char) (i == 0 ? START_C : CODE_C); // débuter sur la table C ou commuter sur la table C
-					tableB = false;
-				} else if (i == 0)
-					code128 += (char) START_B; // débuter sur la table B
+		// symbols needed for the text from i on, when the code set B or C is active
+		int[] restB = new int[n + 1];
+		int[] restC = new int[n + 1];
+		for (int i = n - 1; i >= 0; i--) {
+			restB[i] = 1 + restB[i + 1];
+			restC[i] = 1 + restB[i];
+			if (isPair(text, i)) {
+				restC[i] = Math.min(restC[i], 1 + restC[i + 2]);
+				restB[i] = Math.min(restB[i], 1 + restC[i]);
 			}
+		}
 
-			if (!tableB) {
-				// on est sur la table C, on va essayer de traiter 2 chiffres
-				mini = testNumeric(text, i, 2);
+		int[] symbols = new int[3 + 2 * n];
+		int count = 0;
+		boolean setC = isPair(text, 0) && restC[0] <= restB[0];
+		symbols[count++] = setC ? START_C : START_B;
+		int i = 0;
+		while (i < n) {
+			if (setC && isPair(text, i) && restC[i] == 1 + restC[i + 2]) {
+				symbols[count++] = (text.charAt(i) - '0') * 10 + text.charAt(i + 1) - '0';
+				i += 2;
+			} else if (setC) {
+				symbols[count++] = CODE_B;
+				setC = false;
+			} else if (restB[i] == 1 + restB[i + 1]) {
+				symbols[count++] = text.charAt(i) - 32;
+				i++;
+			} else {
+				symbols[count++] = CODE_C;
+				setC = true;
+			}
+		}
 
-				if (mini < 0) {
-					// ok pour 2 chiffres, les traiter
-					char2 = Integer.parseInt("" + text[i] + text[i + 1]);
-					char2 += (char2 < 95 ? 32 : 100);
-					code128 += (char) char2;
-					i += 2;
-				} else {
-					// on n'a pas deux chiffres, retourner en table B
-					code128 += (char) CODE_B;
-					tableB = true;
+		int sum = symbols[0];
+		for (int k = 1; k < count; k++)
+			sum = (sum + k * symbols[k]) % CHECK_MODULO;
+		symbols[count++] = sum % CHECK_MODULO;
+		symbols[count++] = STOP;
+		return Arrays.copyOf(symbols, count);
+	}
+
+	/** Two digits at the position: one symbol of the code set C. */
+	private static boolean isPair(String text, int i) {
+		return i + 1 < text.length() && isDigit(text.charAt(i)) && isDigit(text.charAt(i + 1));
+	}
+
+	private static boolean isDigit(char c) {
+		return c >= '0' && c <= '9';
+	}
+
+	/**
+	 * The barcode as a text for a Code 128 font that has the symbols 0-94 at the
+	 * characters 32-126 and the symbols 95-106 at 195-206, as the bundled one.
+	 * <p>
+	 * Symbol 0 is a space. Where spaces are collapsed or trimmed (HTML), replace it
+	 * by {@link #SYMBOL_0}.
+	 *
+	 * @param text the text to encode
+	 * @return the text to be written in the font; {@code null} if the text has
+	 *         characters other than printable ASCII
+	 */
+	public static String codeIt(String text) {
+		int[] symbols = encode(text);
+		if (symbols == null)
+			return null;
+		StringBuilder result = new StringBuilder(symbols.length);
+		for (int symbol : symbols)
+			result.append((char) (symbol + (symbol < 95 ? 32 : 100)));
+		return result.toString();
+	}
+
+	/**
+	 * Image of the bars, black on transparent, without quiet zones.
+	 *
+	 * @param text the text to encode
+	 * @param size height in pixels; a module is 1/25 of it wide, at least a pixel
+	 * @return the image; {@code null} if the text has characters other than
+	 *         printable ASCII
+	 */
+	public static BufferedImage getImage(String text, int size) {
+		return getImage(text, Math.max(1, size / 25), size);
+	}
+
+	/**
+	 * Image of the bars, black on transparent, without quiet zones.
+	 *
+	 * @param text        the text to encode
+	 * @param moduleWidth width of a module (the narrowest bar) in pixels
+	 * @param height      height in pixels
+	 * @return the image; {@code null} if the text has characters other than
+	 *         printable ASCII
+	 */
+	public static BufferedImage getImage(String text, int moduleWidth, int height) {
+		int[] symbols = encode(text);
+		if (symbols == null)
+			return null;
+		BufferedImage image = new BufferedImage(modules(symbols) * moduleWidth, height, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = image.createGraphics();
+		try {
+			g.setColor(Color.BLACK);
+			int x = 0;
+			for (int symbol : symbols) {
+				int[] pattern = pattern(symbol);
+				for (int k = 0; k < pattern.length; k++) {
+					int width = pattern[k] * moduleWidth;
+					if (k % 2 == 0)
+						g.fillRect(x, 0, width, height);
+					x += width;
 				}
 			}
-
-			if (tableB)
-				code128 += text[i++];
+		} finally {
+			g.dispose();
 		}
-
-		// calcul de la clef de controle
-		for (int i = 0; i < code128.length(); i++) {
-			char2 = code128.charAt(i);
-			char2 -= (char2 < 127 ? 32 : 100);
-			checksum = ((i == 0 ? char2 : checksum) + i * char2) % 103;
-		}
-
-		// calcul du code ascii de la clef de controle
-		checksum += (checksum < 95 ? 32 : 100);
-
-		// ajout de la clef et du stop à la fin du texte codé.
-		return code128 += ("" + (char) checksum + (char) STOP);
+		return image;
 	}
 
-	public static BufferedImage getImage(String value, int size) {
-		String code = codeIt(value);
-		BufferedImage img = new BufferedImage(10, 10, BufferedImage.TYPE_INT_ARGB);
-
-		getFont();// .deriveFont(Font.TRUETYPE_FONT, size);
-		Font fnt = new Font("Code 128", Font.TRUETYPE_FONT, size);
-
-		Graphics2D g2d = img.createGraphics();
-		g2d.setFont(fnt);
-		FontMetrics fm = g2d.getFontMetrics();
-		int w = fm.stringWidth(code);
-		int h = fm.getHeight();
-
-		img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-		g2d = img.createGraphics();
-		g2d.setFont(fnt);
-
-		int x = 0;
-		int y = h;
-		g2d.setColor(Color.BLACK);
-		g2d.drawString(code, x, y);
-		g2d.dispose();
-		return img;
+	/**
+	 * Width of the barcode without quiet zones.
+	 *
+	 * @param text the text to encode
+	 * @return width in modules
+	 * @throws IllegalArgumentException if the text has characters other than
+	 *                                  printable ASCII
+	 */
+	public static int getWidth(String text) {
+		int[] symbols = encode(text);
+		if (symbols == null)
+			throw new IllegalArgumentException("Code 128: only printable ASCII characters can be encoded"); //$NON-NLS-1$
+		return modules(symbols);
 	}
 
-	// width in module count
-	public static int getWidth(String value) {
-		String code = codeIt(value);
-		return code.length() * 11 + 2;
+	private static int modules(int[] symbols) {
+		return (symbols.length - 1) * SYMBOL_MODULES + STOP_MODULES;
 	}
 }

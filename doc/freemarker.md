@@ -72,8 +72,8 @@ Registered automatically in every `FreemarkerGenerator` instance. Available in a
 | `formatAsHTML` | `HtmlPreformat` | Escapes HTML entities in plain text |
 | `identifyObjectType` | `IdentifyObjectType` | Returns the class name of a template variable |
 | `imgRes` | `ImageResource` | Loads an image from classpath resources |
-| `code128` | `Code128Encode` | Encodes a string as a Code128 barcode SVG/data |
-| `code128width` | `Code128Width` | Calculates Code128 barcode width |
+| `code128` | `Code128Encode` | Encodes printable ASCII as the text of a Code 128 barcode, to be written in the bundled font "Code 128" (`cz/bliksoft/javautils/barcodes/code128_fixed.ttf`). Symbol 0 is character 207, not a space, which HTML would collapse. Escape `<` and `&` in HTML |
+| `code128width` | `Code128Width` | Width of the Code 128 barcode in modules, without quiet zones |
 | `regroup` | `Regroup` | Groups `List<Map>` by key columns → nested `Map`; last level is a `List` |
 | `reindex` | `Reindex` | Like `regroup` but last level is the row `Map` directly (assumes unique key) |
 | `prettyXML` | `PrettyPrintXml` | Pretty-prints an XML string |

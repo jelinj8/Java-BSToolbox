@@ -204,7 +204,7 @@ gen.setVariable("title", "My Report");
 |---|---|
 | `regroup` | Groups a `List<Map>` by key columns into a nested `Map` |
 | `reindex` | Like `regroup` but assumes unique keys (last level is the row directly) |
-| `code128` / `code128width` | Code128 barcode SVG encoding and width calculation |
+| `code128` / `code128width` | Code 128 barcode as text for the bundled Code 128 font, and its width in modules |
 | `Base64QR` | QR code as Base64 image (requires ZXing) |
 | `prettyXML` / `parseXML` | Pretty-print or parse XML strings |
 | `formatAsHTML` / `TXTTOHTML` | HTML-escape plain text |

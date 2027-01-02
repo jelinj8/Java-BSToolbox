@@ -12,7 +12,9 @@ public class Code128Encode implements TemplateMethodModelEx {
 	@Override
 	public Object exec(List args) throws TemplateModelException {
 		if (args.size() == 1) {
-			return Code128.codeIt(args.get(0).toString());
+			String code = Code128.codeIt(args.get(0).toString());
+			// a template is mostly HTML, which collapses spaces
+			return code == null ? null : code.replace(' ', Code128.SYMBOL_0);
 		}
 		return "";
 	}
